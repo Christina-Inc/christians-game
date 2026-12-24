@@ -78,6 +78,7 @@ export function setTrack(blob) {
 /** Starts the track looping. Safe to call repeatedly: never overlaps. */
 export function playMusic() {
   wanted = true;
+  unlock(); // callers run inside a tap; this may be the very first one
   tryPlay();
 }
 

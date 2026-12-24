@@ -19,9 +19,18 @@
 </head>
 <body>
   <canvas id="game" aria-label="Christian's game"></canvas>
+  <section id="creator" aria-label="Make a monster">
+    <h1>MY <span>MONSTER</span></h1>
+    <div id="tray">
+      <div id="forms" role="group" aria-label="Monster"></div>
+      <div id="colors" role="group" aria-label="Color"></div>
+      <div id="spikes" role="group" aria-label="Spikes"></div>
+      <div id="launch"><button id="play">⚔️ Battle</button><button id="explore">🏙️ Free Play</button></div>
+    </div>
+  </section>
   <div id="controls" hidden>
     <div class="row top">
-      <button id="change" aria-label="Change monster">🦖</button>
+      <button id="change" aria-label="Edit monster"><canvas width="240" height="240"></canvas>✎</button>
       <div class="modes">
         <button id="free" aria-pressed="true">🏙️ Free Play</button>
         <button id="battle" aria-pressed="false">⚔️ Battle</button>
