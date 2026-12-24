@@ -52,3 +52,35 @@ canvas {
 @keyframes pulse {
   50% { transform: scale(1.08); }
 }
+
+.row {
+  position: fixed;
+  left: 4vw;
+  right: 4vw;
+  display: flex;
+  align-items: center;
+  gap: 2vmin;
+  pointer-events: none;
+  color: white;
+  font-size: 2.6vmin;
+  letter-spacing: .14em;
+  text-shadow: 0 2px 6px #122036;
+}
+.top { top: max(3vmin, env(safe-area-inset-top)); justify-content: space-between; }
+.bottom { bottom: max(5vmin, env(safe-area-inset-bottom)); }
+.row button {
+  pointer-events: auto;
+  width: max(88px, 13vmin);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 3px solid #fff9;
+  border-radius: 50%;
+  background: linear-gradient(#385572, #13243d);
+  box-shadow: inset 0 -6px #0003, 0 4px 12px #06152b66;
+  color: white;
+  font: bold max(42px, 6vmin) system-ui;
+}
+.top button { width: max(88px, 10vmin); }
+#grab { margin-left: auto; background: linear-gradient(#26b9cb, #08688d); }
+#smash { background: linear-gradient(#ff9840, #c03d1d); }
+.row button:active { transform: scale(.91); }
