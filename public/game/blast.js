@@ -49,13 +49,27 @@ function crystals(ctx, age) {
   ctx.restore();
 }
 
-export function drawBlast(ctx, { age, distance }) {
+export function advanceBlast(owner, seconds, impact) {
+  const blast = owner.blast;
+  if (!blast) return;
+  blast.age += seconds;
+  if (!blast.hit && blast.age >= 1) {
+    blast.hit = true;
+    impact(blast);
+  }
+  if (blast.age >= 1.45) owner.blast = null;
+}
+
+export function drawBlast(ctx, { age, distance }, mouth) {
   ctx.save();
   ctx.globalAlpha = Math.min(1, (1.45 - age) * 3);
   ctx.lineJoin = ctx.lineCap = 'round';
-  ctx.translate(104, -181);
-  ctx.rotate(Math.atan2(86, distance - 104));
-  const length = Math.hypot(distance - 104, 86) * Math.min(1, age * 5);
+  const origin = ctx.getTransform().inverse().transformPoint(mouth);
+  const dx = distance - origin.x;
+  const dy = -95 - origin.y;
+  ctx.translate(origin.x, origin.y);
+  ctx.rotate(Math.atan2(dy, dx));
+  const length = Math.hypot(dx, dy) * Math.min(1, age * 5);
   const bolts = new Path2D();
   for (const sign of [-1, 1]) {
     bolts.moveTo(0, 0);
