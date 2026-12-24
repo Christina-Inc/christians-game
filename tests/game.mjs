@@ -23,7 +23,7 @@ export async function beforePlay(page) {
   await page.screenshot({path: `screenshots/mixed-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css'});
 }
 
-export async function check(page) {
+export async function check(page, failures, deviceName) {
   const state = () => page.evaluate(() => window.__game.game.world);
   const fight = () => page.evaluate(() => window.__game.game.battle);
   const { width, height } = page.viewportSize();
@@ -130,5 +130,5 @@ export async function check(page) {
     assert.equal((await fight()).rival.hp, 7);
     await page.tap('#free');
   }
-  await checkMusic(page);
+  await checkMusic(page, deviceName);
 }

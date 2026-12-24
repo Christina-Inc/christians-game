@@ -1,83 +1,99 @@
-// Battle music checks. The music is a file the player picks on their own
-// device, so none ships in the repo. Set MUSIC_FILE=/path/to/track.mp3 to test
-// a real file locally; without it, only the no-music behaviour is checked.
+// Battle music checks. The recording lives in public/music/battle.wav, which
+// is git-ignored (private), so CI has no track: then only the silent,
+// no-music behaviour is checked. With the file present, this checks a fresh
+// browser session starts music from the one Battle tap, plus loop, mute and
+// no stacking on rematch.
 import assert from 'node:assert/strict';
+import { access } from 'node:fs/promises';
+import { devices } from 'playwright';
 
-const tap = async (page, selector) => { await page.tap(selector); await page.waitForTimeout(150); };
+const track = new URL('../public/music/battle.wav', import.meta.url);
+const hasTrack = await access(track).then(() => true, () => false);
 
-export async function checkMusic(page) {
-  const music = () => page.evaluate(() => window.__music());
-  const { width, height } = page.viewportSize();
-  const shot = name => page.screenshot({ path: `screenshots/${name}-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
-  await page.evaluate(async () => {
-    window.__music = (await import('/engine/engine.js')).musicState;
-    // Record every media element that starts, to prove tracks never stack.
-    window.__players = new Set();
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = function () { window.__players.add(this); return play.call(this); };
-  });
-  const file = process.env.MUSIC_FILE;
-  if (!file) {
+// Counts every media element that starts playing, from page load on.
+const countPlayers = () => {
+  window.__players = new Set();
+  const play = HTMLMediaElement.prototype.play;
+  HTMLMediaElement.prototype.play = function () { window.__players.add(this); return play.call(this); };
+};
+const musicOf = page => page.evaluate(async () => (await import('/engine/engine.js')).musicState());
+
+/** Fresh session: one tap on the creator's ⚔️ Battle starts the music. */
+async function freshBattle(page, deviceName) {
+  const context = await page.context().browser().newContext({ ...devices[deviceName] });
+  const fresh = await context.newPage();
+  await fresh.addInitScript(countPlayers);
+  await fresh.goto(page.url());
+  await fresh.waitForSelector('#forms canvas');
+  assert.equal(await fresh.locator('input[type=file]').count(), 0, 'no file picker');
+  await fresh.waitForFunction(async () => (await import('/engine/engine.js')).musicState().hasTrack);
+  await fresh.tap('#play');
+  await fresh.waitForFunction(async () => {
+    const s = (await import('/engine/engine.js')).musicState();
+    return s.playing && s.time > 0.5;
+  }, null, { timeout: 10000 });
+  const state = await musicOf(fresh);
+  assert.equal(state.loop, true);
+  assert.equal(state.volume, 0.35);
+  assert.equal(state.starts, 1);
+  assert.equal(await fresh.isVisible('#mute'), true);
+  const { width, height } = fresh.viewportSize();
+  await fresh.waitForTimeout(400);
+  await fresh.screenshot({ path: `screenshots/music-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
+  await context.close();
+  return state;
+}
+
+export async function checkMusic(page, deviceName) {
+  const music = () => musicOf(page);
+  const tap = async selector => { await page.tap(selector); await page.waitForTimeout(150); };
+  if (!hasTrack) {
     assert.equal(await page.isHidden('#mute'), true);
-    await tap(page, '#battle');
+    await tap('#battle');
     assert.equal((await music()).playing, false);
-    await tap(page, '#free');
-    console.log('  music: no MUSIC_FILE, checked silent battle only');
+    await tap('#free');
+    console.log('  music: no public/music/battle.wav, checked silent battles only');
     return;
   }
 
-  await page.setInputFiles('#music-file', file);
-  await page.waitForFunction(() => window.__music().hasTrack);
-  assert.equal((await music()).playing, false, 'music waits for Battle');
-  assert.equal(await page.isVisible('#mute'), true);
+  const fresh = await freshBattle(page, deviceName);
 
-  await tap(page, '#battle');
-  await page.waitForFunction(() => window.__music().playing && window.__music().time > 0.3);
-  let state = await music();
-  assert.equal(state.loop, true);
-  assert.equal(state.volume, 0.35);
-  await shot('music');
-
-  // Rematch every way: ↻ restart, change monster, and Again after a result.
-  for (const button of ['#reset', '#change', '#reset']) await tap(page, button);
+  // Same session as the rest of the test: rematch every way, never stacking.
+  await page.evaluate(countPlayers);
+  if ((await page.evaluate(() => window.__game.game.battle.active))) await tap('#free');
+  const before = (await music()).starts;
+  await tap('#battle');
+  await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().playing);
+  await tap('#reset');
   for (let i = 0; i < 3; i++) {
     await page.evaluate(() => { document.querySelector('#again').hidden = false; });
-    await tap(page, '#again');
+    await tap('#again');
   }
-  state = await music();
-  assert.equal(state.starts, 1, 'rematches keep the one track going');
+  await tap('#reset');
+  let state = await music();
+  assert.equal(state.playing, true);
+  assert.equal(state.starts - before, 1, 'rematches keep the one track going');
   assert.equal(await page.evaluate(() => window.__players.size), 1, 'only one media element ever played');
 
-  await tap(page, '#mute');
+  await tap('#mute');
   state = await music();
   assert.equal(state.muted, true);
   assert.equal(state.volume, 0);
   assert.equal(state.playing, true, 'mute silences without stopping');
-  await tap(page, '#mute');
+  await tap('#mute');
   assert.equal((await music()).volume, 0.35);
 
-  // Loop: jump near the end of the real file and check it wraps around.
-  const duration = await page.evaluate(() => {
-    const [track] = window.__players;
-    track.currentTime = track.duration - 1;
-    return track.duration;
-  });
-  await page.waitForFunction(() => window.__music().time < 2 && window.__music().playing, null, { timeout: 8000 });
-  assert.equal((await music()).starts, 1, 'looping is not a new start');
+  // Loop: jump to 1 s before the end and check it wraps to the start.
+  await page.evaluate(() => { const [t] = window.__players; t.currentTime = t.duration - 1; });
+  await page.waitForFunction(async () => {
+    const s = (await import('/engine/engine.js')).musicState();
+    return s.playing && s.time < 2;
+  }, null, { timeout: 8000 });
+  assert.equal((await music()).starts - before, 1, 'looping is not a new start');
 
-  await tap(page, '#free');
+  await tap('#free');
   state = await music();
   assert.equal(state.playing, false);
   assert.equal(state.time, 0);
-  await tap(page, '#battle');
-  await page.waitForFunction(() => window.__music().playing);
-  assert.equal(await page.evaluate(() => window.__players.size), 1);
-  await tap(page, '#free');
-
-  // The pick is saved on this device: a reload restores it without asking.
-  await page.reload();
-  await page.tap('.big-button', { force: true });
-  await page.waitForFunction(() => window.__game?.running);
-  await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().hasTrack);
-  console.log(`  music: real file ok (${duration.toFixed(0)}s track, looped)`);
+  console.log(`  music: fresh one-tap Battle ok, ${fresh.duration.toFixed(1)}s WAV looped, mute ok, no stacking`);
 }

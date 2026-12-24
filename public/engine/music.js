@@ -1,8 +1,8 @@
-// Music: one looping background track, chosen at runtime (for example a file
-// the player picked on their own device). There is only ever one track
-// element, so starting music again can never stack a second copy on top.
+// Music: one looping background track streamed from a file URL. There is only
+// ever one track element, so starting music again can never stack a second
+// copy on top.
 //
-//   setTrack(blob)  use this audio file (Blob/File) from now on; replaces any old one
+//   setTrack(src)   use this audio file URL; resolves true once it can play, false if missing
 //   playMusic()     start looping; does nothing if already playing or no track
 //   stopMusic()     stop and rewind
 //   setMuted(bool)  silence music without stopping it; remembered on this device
@@ -65,14 +65,21 @@ document.addEventListener("visibilitychange", () => {
   else tryPlay();
 });
 
-/** Uses this audio file as the track. Keeps playing if music was already on. */
-export function setTrack(blob) {
-  if (url) URL.revokeObjectURL(url);
-  url = blob ? URL.createObjectURL(blob) : null;
+/**
+ * Uses the audio file at `src` as the track; replaces any old one. Resolves
+ * true once the file can play, or false if it is missing or unplayable.
+ */
+export function setTrack(src) {
+  url = src || null;
   if (url) element.src = url;
   else element.removeAttribute("src");
   element.load();
   tryPlay();
+  if (!url) return Promise.resolve(false);
+  return new Promise((resolve) => {
+    element.addEventListener("loadedmetadata", () => resolve(true), { once: true });
+    element.addEventListener("error", () => { url = null; resolve(false); }, { once: true });
+  });
 }
 
 /** Starts the track looping. Safe to call repeatedly: never overlaps. */
@@ -100,6 +107,7 @@ export function setMuted(value) {
 export function musicState() {
   return {
     hasTrack: Boolean(url),
+    duration: element.duration || 0,
     wanted,
     playing: !element.paused,
     loop: element.loop,

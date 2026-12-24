@@ -24,7 +24,9 @@ async function play(deviceName, file) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  // The private battle music is optional (git-ignored), so its 404 is expected.
+  const optional = (m) => m.location().url.endsWith("/music/battle.wav");
+  page.on("console", (m) => m.type() === "error" && !optional(m) && errors.push(m.text()));
 
   await page.goto(`http://localhost:${port}/`);
   await page.waitForSelector('#forms canvas');
