@@ -28,7 +28,7 @@ function disc(ctx, paint, left, top, radius) {
 function glow(ctx, left, top, radius, color) {
   const light = ctx.createRadialGradient(left, top, 0, left, top, radius);
   light.addColorStop(0, color);
-  light.addColorStop(1, '#ff803000');
+  light.addColorStop(1, color.slice(0, 7) + '00');
   box(ctx, light, left - radius, top - radius, radius * 2, radius * 2);
 }
 
@@ -48,66 +48,83 @@ function line(ctx, color, thickness, start, top, end, bottom) {
   ctx.stroke();
 }
 
-function sky(ctx, width, horizon, sun, camera, time) {
-  box(ctx, gradient(ctx, 0, horizon, '#282665', '#9153a1', '#ed7790', '#ff995f', '#ffe79c'), 0, 0, width, horizon + 1);
-  const altitude = horizon * 0.58;
-  const radius = Math.min(width * 0.13, horizon * 0.23);
-  glow(ctx, sun, altitude, radius * 3.5, '#ffec7ce6');
-  disc(ctx, gradient(ctx, altitude - radius, altitude + radius, '#ffffe6', '#fff9ab', '#ffb763'), sun, altitude, radius);
-  for (let index = 0; index < 32; index++) {
-    const left = (noise(index) * 1600 + 1600 - camera * 0.065 + time * 2) % 1600 - 400;
-    const top = (0.09 + noise(index + 32) * 0.7) * horizon;
-    const span = 60 + noise(index + 64) * 300;
-    const depth = span * noise(index + 96) * 0.075;
-    ctx.save();
-    ctx.translate(left, top);
-    shape(ctx, '#97408746', 0, 0, span * 0.38, -depth, span * 0.5, -depth * 0.6, span * 0.67, -depth * 0.74, span, 0, span * 0.3, 3);
-    shape(ctx, '#ffca9277', 0, 0, span, 0, span * 0.3, 3);
-    ctx.restore();
-  }
-  ctx.beginPath();
-  ctx.moveTo(0, horizon);
-  for (let peak = -1; peak <= 32; peak++) {
-    const world = peak + Math.floor(camera * 0.13 / 40);
-    ctx.lineTo(world * 40 - camera * 0.13, horizon * (0.79 + Math.sin(world * 0.56) * 0.09 - noise(world) * 0.1));
-  }
-  ctx.lineTo(width, horizon);
-  ctx.fillStyle = '#9e528370';
-  ctx.fill();
+function layer(width, height) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  return canvas.getContext('2d');
 }
 
-let skyline;
+function nightSky() {
+  const ctx = layer(1280, 600);
+  box(ctx, gradient(ctx, 0, 600, '#060e38', '#213779', '#635fc1', '#cb78b6', '#ff9893'), 0, 0, 1280, 600);
+  glow(ctx, 362, 224, 390, '#08e7ffbb');
+  glow(ctx, 912, 396, 360, '#ff3a8cba');
+  for (let star = 0; star < 350; star++) {
+    box(ctx, '#defcff88', noise(star) * 1280, noise(star + 9) * 320, 1.5, 1.5);
+  }
+  for (let cloud = 0; cloud < 250; cloud++) {
+    ctx.save();
+    ctx.translate(noise(cloud + 17) * 1280, noise(cloud + 45) * 460);
+    ctx.scale(1, .06 + noise(cloud) * .14);
+    glow(ctx, 0, 0, 35 + noise(cloud + 36) * 184, cloud % 3 ? '#10124826' : '#9aefff28');
+    ctx.restore();
+  }
+  return ctx.canvas;
+}
 
-function buildSkyline() {
-  const layer = document.createElement('canvas');
-  layer.width = 2560;
-  layer.height = 260;
-  const ctx = layer.getContext('2d');
-  ctx.translate(0, layer.height);
-  for (const distant of [true, false]) {
-    const wall = distant ? '#ae5c80' : gradient(ctx, -190, 0, '#5e4279', '#7d487e', '#483965');
-    for (let left = 0; left < layer.width;) {
-      const span = Math.floor(16 + noise(left + 10) * 44);
-      const cluster = 0.55 + 0.45 * Math.cos(left / 105);
-      const rise = Math.floor(22 + noise(left + (distant ? 40 : 80)) * (52 + cluster * 125));
-      box(ctx, wall, left, -rise, span, rise);
-      box(ctx, wall, left + 4, -rise - 7, span / 2, 8);
-      if (rise > 112) {
-        box(ctx, wall, left + 9, -rise - 36, 2, 32);
-        disc(ctx, gold, left + 10, -rise - 36, 1.8);
+const lights = ['#69faff', '#ff669f', '#ffcb72', '#bbabff'];
+
+function waterfront() {
+  const ctx = layer(2880, 520);
+  const coast = 240;
+  for (let row = 0; row < 3; row++) {
+    const wall = ['#48387858', '#36297599', '#161847'][row];
+    for (let left = 0; left < ctx.canvas.width;) {
+      const seed = left + row * 37;
+      const span = 12 + Math.floor(noise(seed) * 21) + row * 5;
+      const rise = Math.floor(23 + noise(seed + 13) * (157 - row * 37 + 26 * Math.cos(left / 84)));
+      const roof = coast - rise;
+      const tint = lights[seed % 4];
+      box(ctx, wall, left, roof, span, rise);
+      box(ctx, wall, left + span * .2, roof - 5, span * .54, 5);
+      box(ctx, '#090f393d', left, roof, span * .3, rise);
+      box(ctx, tint + '88', left, roof, span, 1);
+      if (rise > 85) {
+        line(ctx, wall, 1, left + 9, roof, left + 9, roof - 17);
+        glow(ctx, left + 9, roof - 17, 11, '#ff327da8');
+        disc(ctx, '#ffc3c4', left + 9, roof - 17, 1.3);
       }
-      box(ctx, '#ffae7952', left, -rise, span * 0.19, rise);
-      if (!distant) {
-        for (let floor = 6; floor < rise - 3; floor += 7) {
-          for (let column = 3; column < span - 4; column += 7) {
-            if (noise(left * 5 + floor * 23 + column) > 0.56) box(ctx, '#ffc5889c', left + column, -floor, 4, 2);
+      for (let level = roof + 4; level < coast; level += 4) {
+        const lit = noise(seed + level * 7);
+        for (let pane = 3; pane < span - 2; pane += 4) {
+          if (noise(level * 87 + pane + seed) < lit * .66) {
+            box(ctx, tint + ['42', '77', 'db'][row], left + pane, level, 2, 1);
           }
         }
       }
-      left += span - 2;
+      left += span - 1;
     }
   }
-  return layer;
+  for (let lamp = 0; lamp < ctx.canvas.width; lamp += 9) {
+    const tint = lights[Math.floor(noise(lamp) * 3)];
+    glow(ctx, lamp, coast - 4, 12, tint + 'ac');
+    disc(ctx, '#fffbe0', lamp, coast - 4, 1.5);
+  }
+  box(ctx, gradient(ctx, coast, 520, '#42336f', '#142454', '#090e2b'), 0, coast, 2880, 280);
+  ctx.globalAlpha = .65;
+  for (let depth = 0; depth < 280; depth++) {
+    const offset = Math.round((noise(depth) - .5) * (5 + depth * .21));
+    ctx.drawImage(ctx.canvas, 0, coast - 1 - Math.floor(depth * .46), 2880, 1, offset, coast + depth, 2880, 1);
+  }
+  ctx.globalAlpha = 1;
+  for (let wave = 0; wave < 15500; wave++) {
+    const depth = noise(wave) * 280;
+    const left = noise(wave + 97) * 2880;
+    const tint = lights[Math.floor(left / 91) % 4];
+    box(ctx, wave % 3 ? '#080f364d' : tint + '55', left, coast + depth, 2 + noise(wave + 28) * (6 + depth * .09), 1);
+  }
+  return ctx.canvas;
 }
 
 function bridge(ctx) {
@@ -192,97 +209,113 @@ function lighthouse(ctx, time) {
 
 const landmarks = [[211, needle], [755, bridge], [1240, wheel], [1680, lighthouse], [2160, needle], [2610, bridge], [3030, wheel], [3480, lighthouse]];
 
-function harbor(ctx, width, horizon, shore, sun, camera, time) {
-  const depth = shore - horizon;
-  box(ctx, gradient(ctx, horizon, shore, '#f59281', '#91649a', '#354678'), 0, horizon, width, depth);
-  for (let ripple = 0; ripple < 90; ripple++) {
-    const distance = noise(ripple);
-    const offset = Math.sin(time * 2 + ripple) * 6;
-    const left = (noise(ripple + 101) * 1300 + 2600 - camera * 0.45) % 1300 - 80;
-    box(ctx, '#ffd6b85c', left + offset, horizon + depth * distance, 10 + distance * 53, 1.5);
-    box(ctx, '#fff3a9aa', sun + offset + (noise(ripple + 200) - 0.65) * 120, horizon + depth * distance, 8 + distance * 29, 2);
+function tug(ctx, time) {
+  ctx.translate(0, Math.sin(time * 1.7) * 1.2);
+  for (let trail = 0; trail < 10; trail++) {
+    box(ctx, '#81eaff80', -42 - noise(trail) * 38, trail * .65, 32 + Math.sin(time * 3 + trail) * 11, 1);
   }
+  shape(ctx, '#090e29', -29, -8, 31, -8, 22, 1, -23, 1);
+  box(ctx, '#ff567c', -24, -2, 48, 2);
+  box(ctx, '#b5d4fc', -19, -18, 16, 10);
+  for (let pane = -18; pane < -4; pane += 4) box(ctx, steel, pane, -16, 3, 4);
+  box(ctx, steel, -14, -29, 1, 12);
+  glow(ctx, -14, -29, 9, '#ff3379');
+  disc(ctx, '#fff', -14, -29, 1.4);
+  box(ctx, '#fc4886', 0, -13, 10, 5);
+  box(ctx, '#46daff', 11, -13, 10, 5);
+  glow(ctx, 24, -9, 10, gold);
+  disc(ctx, '#fff', 24, -9, 2);
+}
+
+let sky, harbor;
+
+export function drawCity(ctx, width, height, ground, camera, time) {
+  sky ??= nightSky();
+  harbor ??= waterfront();
+  const coast = ground * .88;
+  const moon = width * .26 - camera * .022;
+  const altitude = coast * .34;
+  const radius = Math.min(width * .118, coast * .21);
+  ctx.drawImage(sky, camera * .035, 0, 1100, 600, 0, 0, width, coast + 1);
+  glow(ctx, moon, altitude, radius * 2, '#acfaffaf');
+  disc(ctx, gradient(ctx, altitude - radius, altitude + radius, '#f4fcff', '#c3e6ff', '#9fb6ff'), moon, altitude, radius);
+  const rise = Math.min(270, coast * .59);
+  const offset = 40 + camera * .38;
+  ctx.drawImage(harbor, offset, 0, width, 240, 0, coast - rise, width, rise + .5);
+  ctx.drawImage(harbor, offset, 240, width, 280, 0, coast, width, height - coast);
   for (const [position, draw] of landmarks) {
-    const left = position - camera * 0.68;
-    if (left < -320 || left > width + 320) continue;
+    const left = position - camera * .68;
+    if (left < -200 || left > width + 200) continue;
     ctx.save();
-    ctx.translate(left, horizon + depth * 0.4);
+    ctx.translate(left, coast + 6);
+    ctx.scale(.58, .58);
     draw(ctx, time);
     ctx.restore();
   }
-}
-
-function street(ctx, width, height, ground, camera) {
-  const bottom = height - ground;
-  ctx.translate(0, ground);
-  box(ctx, gradient(ctx, -25, bottom, '#846088', '#45375f', '#252744', '#121932'), 0, -25, width, bottom + 25);
-  box(ctx, '#262540', 0, -36, width, 12);
-  box(ctx, gold, 0, -36, width, 2);
-  box(ctx, '#ffa488', 0, 4, width, 3);
-  box(ctx, '#e5a27d80', 0, bottom * 0.67, width, 4);
-  box(ctx, '#e5a27d80', 0, bottom * 0.71, width, 3);
-  for (let left = -(camera % 180); left < width + 180; left += 180) {
-    box(ctx, '#ffdfac99', left, bottom * 0.31, 93, 6);
-    line(ctx, steel, 2, left, -24, left - 17, 4);
-    box(ctx, '#25213d', left - 3, -107, 6, 74);
-    box(ctx, '#25213d', left - 6, -55, 12, 21);
-    shape(ctx, '#25213d', left - 3, -95, left - 3, -107, left + 18, -118, left + 43, -118, left + 46, -112, left + 17, -112);
-    shape(ctx, gradient(ctx, -112, 0, '#ffcb7566', '#ff995500'), left + 18, -112, left + 43, -112, left + 99, 0, left - 41, 0);
-    glow(ctx, left + 31, -111, 48, '#ffb341');
-    box(ctx, '#ffffd4', left + 18, -114, 26, 4);
-    ctx.save();
-    ctx.translate(left + 31, -10);
-    ctx.scale(1, 0.3);
-    glow(ctx, 0, 0, 85, '#ffb860a6');
-    ctx.restore();
-    for (let streak = 0; streak < 24; streak++) {
-      box(ctx, '#ffaf7f26', left + 15 + noise(streak) * 27, noise(streak + 29) * bottom, noise(streak + 58) * 39, 2);
+  for (let wave = 0; wave < 125; wave++) {
+    const depth = noise(wave) * (height - coast);
+    const left = (noise(wave + 78) * 1450 + 4350 - camera * .72) % 1450;
+    box(ctx, '#affbff77', left + Math.sin(time * 2 + wave) * 7, coast + depth, 4 + depth * .056, 1);
+  }
+  box(ctx, gradient(ctx, ground - 8, ground + 12, '#7870ad', '#25234c', '#080f29'), 0, ground - 8, width, 20);
+  box(ctx, '#a8e9ff', 0, ground + 1, width, 1);
+  for (let pier = -(camera % 60); pier < width; pier += 60) {
+    box(ctx, '#111537', pier, ground + 2, 8, 12);
+    const tint = Math.round((pier + camera) / 60) % 2 ? '#63f6ff' : '#ff9b71';
+    glow(ctx, pier + 28, ground + 6, 14, tint + '99');
+    box(ctx, '#fffbd8', pier + 25, ground + 5, 6, 2);
+    for (let ripple = 0; ripple < 12; ripple++) {
+      const drift = Math.sin(time * 2 + ripple * 7) * ripple;
+      box(ctx, tint + '7c', pier + 24 + drift, ground + 13 + ripple * 3, 4 + ripple, 1);
     }
+  }
+  for (let left = 82 - camera % 520; left < width + 80; left += 520) {
+    ctx.save();
+    ctx.translate(left, ground + 40);
+    tug(ctx, time);
+    ctx.restore();
   }
 }
 
-export function drawCity(ctx, width, height, ground, camera, time) {
-  ctx.save();
-  const horizon = ground * 0.76;
-  const sun = width * 0.74 - camera * 0.055;
-  sky(ctx, width, horizon, sun, camera, time);
-  skyline ??= buildSkyline();
-  const rise = Math.min(300, horizon * 0.57);
-  ctx.drawImage(skyline, camera * 0.34, 0, width, skyline.height, 0, horizon - rise, width, rise);
-  glow(ctx, sun, horizon - 48, 195, '#ff9b548c');
-  harbor(ctx, width, horizon, ground - 25, sun, camera, time);
-  street(ctx, width, height, ground, camera);
-  ctx.restore();
-}
-
-export function drawTower(ctx, index) {
-  ctx.save();
+function buildTower(index) {
+  const ctx = layer(192, 456);
+  ctx.scale(2, 2);
+  ctx.translate(48, 228);
   const floors = 9 + index * 5 % 7;
   const roof = -floors * 11 - 23;
-  const accent = ['#6cf5fd', '#ff817d', '#ffce63', '#bf9eff'][index % 4];
-  const glass = gradient(ctx, roof, 0, '#a18bbd', '#476392', '#233359');
-  box(ctx, '#151931', -41, roof, 82, -roof);
-  box(ctx, glass, -38, roof + 3, 54, -roof - 5);
-  box(ctx, '#372c52', 18, roof + 3, 20, -roof - 5);
-  box(ctx, '#ffbb86', -40, roof, 3, -roof);
-  box(ctx, '#242341', -29, roof - 8, 32, 8);
-  box(ctx, accent, -29, roof - 8, 32, 2);
-  box(ctx, steel, 21, roof - 10, 3, 10);
-  disc(ctx, '#ff7754', 22.5, roof - 10, 2);
+  const accent = lights[index % 4];
+  const glass = gradient(ctx, roof, 0, '#5776c6', '#253374', '#16183d');
+  box(ctx, '#090d2a', -41, roof, 82, -roof);
+  box(ctx, glass, -38, roof + 3, 51, -roof - 4);
+  box(ctx, '#212150', 16, roof + 3, 22, -roof - 4);
+  box(ctx, '#101432', -30, roof - 8, 57, 8);
+  box(ctx, accent, -29, roof - 7, 39, 2);
+  box(ctx, steel, 11, roof - 27, 2, 21);
+  glow(ctx, 12, roof - 27, 11, '#ff2177');
+  disc(ctx, '#fff3cb', 12, roof - 27, 2);
   for (let floor = 0; floor < floors; floor++) {
     const level = roof + 5 + floor * 11;
-    box(ctx, '#151931', -37, level, 75, 9);
-    for (let column = 0; column < 7; column++) {
-      const light = noise(index * 113 + floor * 7 + column);
-      const tint = light > 0.8 ? '#ffefb0' : light > 0.58 ? accent : column < 5 ? '#506295' : '#36365c';
-      box(ctx, tint, -35 + column * 10 + (column >= 5 ? 5 : 0), level + 1, 7, 6);
+    box(ctx, '#0b1033', -37, level, 74, 9);
+    for (let column = 0; column < 10; column++) {
+      const light = noise(index * 163 + floor * 10 + column);
+      const tint = light > .72 ? '#ffdf96' : light > .49 ? accent : column < 7 ? '#394880' : '#262755';
+      const left = -35 + column * 7 + (column >= 7 ? 4 : 0);
+      box(ctx, tint, left, level + 1, 5, 6);
+      box(ctx, '#ffffff66', left, level + 1, 5, 1);
     }
   }
-  shape(ctx, '#ffffff23', -36, roof + 3, 12, roof + 3, -36, roof + 67);
-  box(ctx, accent, 14, roof + 3, 2, -roof - 19);
-  box(ctx, accent, -40, roof + 1, 79, 2);
-  box(ctx, '#171a33', -40, -18, 80, 18);
-  box(ctx, accent, -38, -18, 55, 3);
-  for (let door = -32; door <= 28; door += 12) box(ctx, door < 10 ? '#ffc07d' : glass, door, -12, 9, 12);
-  ctx.restore();
+  shape(ctx, '#b0ebff30', -36, roof + 3, 12, roof + 3, -36, roof + 85);
+  for (const edge of [-39, 13, 37]) box(ctx, accent, edge, roof + 2, 2, -roof - 18);
+  box(ctx, accent, -39, roof + 1, 78, 2);
+  box(ctx, '#101433', -40, -18, 80, 18);
+  box(ctx, accent, -38, -18, 53, 3);
+  for (let door = -34; door <= 28; door += 10) box(ctx, door < 10 ? gold : glass, door, -12, 8, 12);
+  return ctx.canvas;
+}
+
+const towers = [];
+
+export function drawTower(ctx, index) {
+  towers[index] ??= buildTower(index);
+  ctx.drawImage(towers[index], -48, -228, 96, 228);
 }
