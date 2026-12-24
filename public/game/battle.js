@@ -160,6 +160,7 @@ export function createBattle(types, towerAt) {
       ctx.save();
       ctx.translate(monster.x + facing * (monster.attack * 120 - monster.hurt * 80), 0);
       ctx.scale(facing, monster.hp ? 1 : .52);
+      if (monster.type === 'dragon') ctx.scale(.8, .8);
       if (monster === rival && warning) ctx.rotate(.16 * (1 - warning / windup));
       if (monster.hurt > .18) ctx.globalAlpha = .6;
       drawMonster(ctx, monster.type, time, monster.stride, monster === player && blast ? 1 : monster.attack / .45);
