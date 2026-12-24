@@ -1,25 +1,139 @@
-// The game: Christian decides what goes here.
-//
-// Right now this is a blank sandbox that proves the engine works on the iPad:
-// tap anywhere for a sparkle and a sound. Replace it with whatever game he
-// picks. See AGENTS.md for the engine API and the house rules.
+import { runGame, burst, ctx, screen, shake, sfx, on } from '../engine/engine.js';
+import { drawMonster } from './monster.js';
+import { drawCity, drawTower } from './city.js';
 
-import { runGame, background, drawSprite, drawText, on, sfx, burst, screen } from "../engine/engine.js";
+const types = ['lava', 'ice', 'space', 'robot', 'classic'];
+const controls = document.querySelector('#controls');
+const grab = document.querySelector('#grab');
+const world = { type: 'lava', time: 0 };
 
-let taps = 0;
+function rebuild() {
+  Object.assign(world, {
+    position: 510, facing: 1, stride: 0, step: 0, attack: 0, pointer: null,
+    held: null, flying: null,
+    towers: Array.from({length: 19}, (_, index) => ({index, position: 180 + index * 240}))
+  });
+  grab.textContent = '✋';
+}
+rebuild();
+
+function view() {
+  const scale = screen.unit / 82;
+  const width = screen.width / scale;
+  const height = screen.height / scale;
+  const camera = Math.max(0, Math.min(4680 - width, world.position - width * .44));
+  return { scale, width, height, camera, ground: height * .69 };
+}
+
+function smash(position, radius) {
+  const { scale, camera, ground } = view();
+  for (const tower of world.towers) {
+    if (!tower.gone && Math.abs(tower.position - position) <= radius) {
+      tower.gone = true;
+      burst((tower.position - camera) * scale, (ground - 65) * scale, {what:'💥', count: 7});
+    }
+  }
+  shake(.18);
+  sfx.boop();
+}
+
+function liftOrThrow() {
+  if (world.flying) return;
+  if (world.held) {
+    world.flying = {tower: world.held, start: world.position, direction: world.facing, progress: 0};
+    world.held = null;
+    grab.textContent = '✋';
+    return;
+  }
+  const distance = tower => Math.abs(tower.position - world.position);
+  const nearby = world.towers.filter(tower => !tower.gone && distance(tower) < 265);
+  const closest = nearby.sort((first, second) => distance(first) - distance(second))[0];
+  if (!closest) return;
+  closest.gone = true;
+  world.held = closest;
+  grab.textContent = '💨';
+}
+
+function press(event) {
+  const button = event.target.closest('button');
+  if (!button) return;
+  sfx.boop();
+  if (button.dataset.walk) {
+    button.setPointerCapture(event.pointerId);
+    world.pointer = event.pointerId;
+    world.facing = Number(button.dataset.walk);
+    world.step = .18;
+  } else if (button.id === 'reset') {
+    rebuild();
+    burst(screen.width / 2, screen.height / 2);
+  } else if (button.id === 'change') {
+    world.type = types[(types.indexOf(world.type) + 1) % types.length];
+    const { scale, camera, ground } = view();
+    burst((world.position - camera) * scale, (ground - 100) * scale);
+  } else {
+    world.attack = .4;
+    if (button === grab) liftOrThrow();
+    else smash(world.position, 240);
+  }
+}
+
+function update(seconds) {
+  world.time += seconds;
+  world.attack = Math.max(0, world.attack - seconds);
+  if (world.pointer !== null || world.step > 0) {
+    world.position = Math.min(4490, Math.max(190, world.position + world.facing * 220 * seconds));
+    world.stride += seconds * 9;
+    world.step -= seconds;
+  } else world.stride = 0;
+  const flight = world.flying;
+  if (flight) {
+    flight.progress += seconds / .75;
+    if (flight.progress >= 1) {
+      smash(flight.start + flight.direction * 300, 175);
+      world.flying = null;
+    }
+  }
+}
+
+function towerAt(tower, horizontal, vertical, rotation = 0) {
+  ctx.save();
+  ctx.translate(horizontal, vertical);
+  ctx.rotate(rotation);
+  drawTower(ctx, tower.index);
+  ctx.restore();
+}
+
+function draw() {
+  const { scale, width, height, ground, camera } = view();
+  ctx.scale(scale, scale);
+  drawCity(ctx, width, height, ground, camera, world.time);
+  ctx.translate(-camera, ground);
+  for (const tower of world.towers) {
+    if (!tower.gone && tower.position > camera - 70 && tower.position < camera + width + 70) {
+      towerAt(tower, tower.position, 0);
+    }
+  }
+  const flight = world.flying;
+  if (flight) {
+    const progress = flight.progress;
+    towerAt(flight.tower, flight.start + flight.direction * 300 * progress,
+      -245 * (1 - progress) - 100 * Math.sin(Math.PI * progress), flight.direction * Math.PI * 2 * progress);
+  }
+  ctx.translate(world.position, 0);
+  ctx.scale(world.facing, 1);
+  if (world.held) towerAt(world.held, 0, -245);
+  drawMonster(ctx, world.type, world.time, world.stride, world.attack / .4);
+}
 
 runGame({
+  world, draw, update,
   start() {
-    on("tap", ({ x, y }) => {
-      taps += 1;
-      sfx.ding();
-      burst(x, y);
+    controls.hidden = false;
+    controls.addEventListener('pointerdown', press);
+    controls.addEventListener('lostpointercapture', event => {
+      if (world.pointer === event.pointerId) world.pointer = null;
     });
-  },
-
-  draw() {
-    background("#1b2a4a", "#3a5a8c");
-    drawSprite("👆", screen.width / 2, screen.height / 2, screen.unit * 1.5);
-    if (taps) drawText(String(taps), screen.width / 2, screen.height / 2 + screen.unit * 1.4, screen.unit * 0.7);
-  },
+    window.addEventListener('blur', () => { world.pointer = null; });
+    on('tap', point => { burst(point.x, point.y, {count: 4}); sfx.boop(); });
+  }
 });

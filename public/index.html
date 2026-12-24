@@ -17,6 +17,19 @@
 </head>
 <body>
   <canvas id="game" aria-label="Christian's game"></canvas>
+  <div id="controls" hidden>
+    <div class="row top">
+      <button id="change" aria-label="Change monster">🦖</button>
+      <strong>FREE PLAY</strong>
+      <button id="reset" aria-label="Rebuild city">↻</button>
+    </div>
+    <div class="row bottom">
+      <button data-walk="-1" aria-label="Walk left">◀︎</button>
+      <button data-walk="1" aria-label="Walk right">▶︎</button>
+      <button id="grab" aria-label="Lift or throw">✋</button>
+      <button id="smash" aria-label="Smash">👊</button>
+    </div>
+  </div>
   <script type="module" src="game/game.js"></script>
 </body>
 </html>
