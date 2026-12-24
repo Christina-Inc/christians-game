@@ -2,14 +2,17 @@ import { runGame, burst, ctx, screen, shake, sfx, on } from '../engine/engine.js
 import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { drawBlast } from './blast.js';
+import { walking } from './walk.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
 const grab = document.querySelector('#grab');
 const spiral = document.querySelector('#spiral');
 const world = { type: 'lava', time: 0 };
+const walk = walking(controls, world);
 
 function rebuild() {
+  walk.clear();
   Object.assign(world, {
     position: 510, facing: 1, stride: 0, step: 0, attack: 0, pointer: null,
     held: null, flying: null, blast: null,
@@ -61,9 +64,15 @@ function liftOrThrow() {
     return;
   }
   const distance = tower => Math.abs(tower.position - world.position);
-  const nearby = world.towers.filter(tower => !tower.gone && distance(tower) < 265);
+  const nearby = world.towers.filter(tower => !tower.gone);
   const closest = nearby.sort((first, second) => distance(first) - distance(second))[0];
-  if (!closest) return;
+  if (!closest || distance(closest) >= 265) {
+    const direction = closest && Math.sign(closest.position - world.position);
+    const hint = controls.querySelector(closest ? `[data-walk="${direction}"]` : '#reset');
+    const box = hint.getBoundingClientRect();
+    burst(box.x + box.width / 2, box.y + box.height / 2, {count: 10, speed: 2});
+    return;
+  }
   closest.gone = true;
   world.held = closest;
   grab.textContent = '💨';
@@ -76,9 +85,7 @@ function press(event) {
   if (button.dataset.walk) {
     world.blast = null;
     button.setPointerCapture(event.pointerId);
-    world.pointer = event.pointerId;
-    world.facing = Number(button.dataset.walk);
-    world.step = .18;
+    walk.steer(event.pointerId, button);
   } else if (button.id === 'reset') {
     rebuild();
     burst(screen.width / 2, screen.height / 2);
@@ -160,10 +167,7 @@ runGame({
   start() {
     controls.hidden = false;
     controls.addEventListener('pointerdown', press);
-    controls.addEventListener('lostpointercapture', event => {
-      if (world.pointer === event.pointerId) world.pointer = null;
-    });
-    window.addEventListener('blur', () => { world.pointer = null; });
+    walk.listen();
     on('tap', point => { burst(point.x, point.y, {count: 4}); sfx.boop(); });
   }
 });
