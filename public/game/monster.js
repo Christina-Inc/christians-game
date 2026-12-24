@@ -1,4 +1,4 @@
-const palettes = {
+export const palettes = {
   lava: ["#201933", "#484057", "#a99ab0", "#ff4714", "#ffda56"],
   ice: ["#23376a", "#91b5ee", "#edfaff", "#59eaff", "#ffffff"],
   space: ["#180d4a", "#51339d", "#ab95ff", "#ee45ff", "#9affff"],

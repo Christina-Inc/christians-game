@@ -17,6 +17,10 @@ export async function check(page) {
   await page.tap('#grab');
   assert.ok((await fight()).held);
   await page.tap('#grab');
+  assert.ok((await fight()).held.queued);
+  assert.equal((await fight()).rival.hp, 10);
+  await page.waitForFunction(() => window.__game.game.battle.held?.age > .55);
+  assert.ok((await fight()).held.y < -61);
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 7);
   await page.tap('#spiral');
   await page.waitForFunction(() => window.__game.game.battle.blast?.age > .45);
@@ -25,6 +29,7 @@ export async function check(page) {
   for (const hp of [2, 0]) {
     await page.waitForFunction(() => window.__game.game.battle.warning > 0);
     await page.tap('#smash');
+    await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     assert.equal((await fight()).rival.hp, hp);
   }
   assert.equal((await fight()).result, 'win');
@@ -50,6 +55,7 @@ export async function check(page) {
   await page.tap('#grab');
   assert.ok((await state()).held);
   await page.tap('#grab');
+  await page.waitForFunction(() => window.__game.game.world.flying);
   await page.waitForFunction(() => !window.__game.game.world.flying);
   assert.ok((await state()).towers.filter(tower => tower.gone).length >= 2);
   await page.tap('#reset');

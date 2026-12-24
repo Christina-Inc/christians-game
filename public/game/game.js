@@ -3,6 +3,7 @@ import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { advanceBlast, drawBlast } from './blast.js';
 import { createBattle } from './battle.js';
+import { advanceFlight, advanceGrip, drawArm, drawLoad, pickup, pose } from './motion.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -15,7 +16,7 @@ let chosen = false;
 function rebuild() {
   Object.assign(world, {
     position: 510, facing: 1, stride: 0, step: 0, attack: 0, pointer: null,
-    held: null, flying: null, blast: null,
+    held: null, flying: null, blast: null, follow: 0, debris: null,
     towers: Array.from({length: 19}, (_, index) => ({index, position: 180 + index * 240}))
   });
   grab.textContent = '✋';
@@ -58,17 +59,16 @@ function fire() {
 function liftOrThrow() {
   if (world.flying) return;
   if (world.held) {
-    world.flying = {tower: world.held, start: world.position, direction: world.facing, progress: 0};
-    world.held = null;
+    world.held.queued = true;
     grab.textContent = '✋';
     return;
   }
   const distance = tower => Math.abs(tower.position - world.position);
   const nearby = world.towers.filter(tower => !tower.gone && distance(tower) < 265);
-  const closest = nearby.sort((first, second) => distance(first) - distance(second))[0];
+  nearby.sort((first, second) => distance(first) - distance(second));
+  const closest = nearby.find(tower => (tower.position - world.position) * world.facing > 0) || nearby[0];
   if (!closest) return;
-  closest.gone = true;
-  world.held = closest;
+  world.held = pickup(closest);
   grab.textContent = '💨';
 }
 
@@ -119,14 +119,8 @@ function update(seconds) {
     world.stride += seconds * 9;
     world.step -= seconds;
   } else world.stride = 0;
-  const flight = world.flying;
-  if (flight) {
-    flight.progress += seconds / .75;
-    if (flight.progress >= 1) {
-      smash(flight.start + flight.direction * 300, 175);
-      world.flying = null;
-    }
-  }
+  advanceFlight(world, seconds, null, position => smash(position, 175));
+  advanceGrip(world, seconds, world.position, world.facing);
 }
 
 function towerAt(tower, horizontal, vertical, rotation = 0) {
@@ -148,16 +142,17 @@ function draw() {
       towerAt(tower, tower.position, 0);
     }
   }
-  const flight = world.flying;
-  if (flight) {
-    const progress = flight.progress;
-    towerAt(flight.tower, flight.start + flight.direction * 300 * progress,
-      -245 * (1 - progress) - 100 * Math.sin(Math.PI * progress), flight.direction * Math.PI * 2 * progress);
-  }
+  const body = pose(world, world.position, world.facing);
+  ctx.save();
   ctx.translate(world.position, 0);
   ctx.scale(world.facing, 1);
-  if (world.held) towerAt(world.held, 0, -245);
+  ctx.transform(1, 0, -body.lean, body.squash, 0, 0);
   const mouth = drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
+  ctx.restore();
+  drawLoad(world);
+  ctx.translate(world.position, 0);
+  ctx.scale(world.facing, 1);
+  drawArm(body, world.type);
   if (world.blast) drawBlast(ctx, world.blast, mouth);
 }
 
