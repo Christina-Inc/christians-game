@@ -10,8 +10,8 @@ const palettes = {
 const paths = new Map();
 const ink = "#100e20";
 
-export function drawMonster(ctx, type, time, stride, attack) {
-  const [shade, rock, edge, fire, core] = palettes[type] || palettes.lava;
+export function drawMonster(ctx, {type, color = type, spikes = type === 'ice' ? 'crystal' : 'blade'}, time, stride, attack) {
+  const [shade, rock, edge, fire, core] = palettes[color];
   const breath = Math.sin(time * 2.6);
   const swing = Math.sin(stride);
   const bob = breath * 2 - swing * swing * 5;
@@ -92,14 +92,16 @@ export function drawMonster(ctx, type, time, stride, attack) {
   }
 
   const horn = gradient(-36, 5, "#fffbee", core, fire);
-  const plates = type === "dragon" ? [] : [[-94,-109,0.5],[-77,-135,0.7],[-53,-153,0.9],[-25,-162,1],[3,-174,1.1],[22,-187,0.85]];
+  const plates = [[-94,-109,0.5],[-77,-135,0.7],[-53,-153,0.9],[-25,-162,1],[3,-174,1.1],[22,-187,0.85]];
   for (const [left, top, size] of plates) {
     ctx.save();
     ctx.translate(left, top);
     ctx.scale(size, size);
-    if (type === "ice") {
+    if (spikes === 'crystal') {
       paint("M-12 8 L-37-22-23-21-34-53-11-40-6-61 4-32 14-38 13 4Z", horn, shade, 2);
-      paint("M-6-58 L-10-9-31-49-14-7 4 5Z", "#67bafa", null);
+      paint("M-6-58 L-10-9-31-49-14-7 4 5Z", rock, null);
+    } else if (spikes === 'bolt') {
+      paint('M-12 8 L-48-27 -30-25 -54-62 -11-34 -22-35 14 2Z', horn, ink, 3);
     } else paint("M-12 8 L-18-13-34-36 Q-2-32 14 2Z", horn, ink, 3);
     paint("M-31-34 L-8-11 0 7-12 6-17-13Z", shade + "99", null);
     ctx.restore();

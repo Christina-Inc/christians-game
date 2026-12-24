@@ -3,11 +3,12 @@ import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { drawBlast } from './blast.js';
 
-const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
+import { createStudio } from './studio.js';
 const controls = document.querySelector('#controls');
 const grab = document.querySelector('#grab');
 const spiral = document.querySelector('#spiral');
-const world = { type: 'lava', time: 0 };
+const world = { type: 'space', color: 'space', spikes: 'blade', time: 0 };
+const studio = createStudio(world);
 
 function rebuild() {
   Object.assign(world, {
@@ -83,11 +84,11 @@ function press(event) {
     rebuild();
     burst(screen.width / 2, screen.height / 2);
   } else if (button.id === 'change') {
-    world.type = types[(types.indexOf(world.type) + 1) % types.length];
-    spiral.hidden = world.type !== 'space';
+    controls.hidden = true;
+    world.pointer = null;
+    world.step = 0;
     world.blast = null;
-    const { scale, camera, ground } = view();
-    burst((world.position - camera) * scale, (ground - 100) * scale);
+    studio.open();
   } else if (button === spiral) {
     if (!world.blast || world.blast.age >= 1) fire();
   } else {
@@ -98,6 +99,7 @@ function press(event) {
 }
 
 function update(seconds) {
+  if (controls.hidden) return;
   world.time += seconds;
   world.attack = Math.max(0, world.attack - seconds);
   const blast = world.blast;
@@ -133,6 +135,7 @@ function towerAt(tower, horizontal, vertical, rotation = 0) {
 }
 
 function draw() {
+  if (controls.hidden) return studio.draw();
   const { scale, width, height, ground, camera } = view();
   ctx.scale(scale, scale);
   drawCity(ctx, width, height, ground, camera, world.time);
@@ -151,14 +154,22 @@ function draw() {
   ctx.translate(world.position, 0);
   ctx.scale(world.facing, 1);
   if (world.held) towerAt(world.held, 0, -245);
-  drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
+  drawMonster(ctx, world, world.time, world.stride, world.blast ? 1 : world.attack / .4);
   if (world.blast) drawBlast(ctx, world.blast);
 }
 
+function play() {
+  studio.close();
+  spiral.hidden = world.type !== 'space';
+  controls.hidden = false;
+  sfx.ding();
+}
+
 runGame({
-  world, draw, update,
+  world, draw, update, startButton: studio.play,
   start() {
-    controls.hidden = false;
+    play();
+    studio.play.addEventListener('pointerup', play);
     controls.addEventListener('pointerdown', press);
     controls.addEventListener('lostpointercapture', event => {
       if (world.pointer === event.pointerId) world.pointer = null;

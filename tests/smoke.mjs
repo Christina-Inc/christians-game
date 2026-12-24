@@ -27,8 +27,10 @@ async function play(deviceName, file) {
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
   await page.goto(`http://localhost:${port}/`);
-  await page.screenshot({ path: `${shots}${file}-start.png` });
-  await page.tap(".big-button", { force: true }); // the button pulses, so it is never "stable"
+  await page.waitForSelector('#forms canvas');
+  await page.screenshot({ path: `${shots}${file}-start.png`, scale: 'css' });
+  await gameCheck.beforePlay(page);
+  await page.tap('#play');
   await page.waitForFunction(() => window.__game?.running);
 
   const { width, height } = page.viewportSize();
