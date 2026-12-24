@@ -2,12 +2,15 @@ import { runGame, burst, ctx, screen, shake, sfx, on } from '../engine/engine.js
 import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { drawBlast } from './blast.js';
+import { createBattle } from './battle.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
 const grab = document.querySelector('#grab');
 const spiral = document.querySelector('#spiral');
 const world = { type: 'lava', time: 0 };
+const battle = createBattle(types, towerAt);
+let chosen = false;
 
 function rebuild() {
   Object.assign(world, {
@@ -73,6 +76,14 @@ function press(event) {
   const button = event.target.closest('button');
   if (!button) return;
   sfx.boop();
+  if (button.id === 'battle' || button.id === 'free') {
+    world.pointer = null;
+    world.step = 0;
+    if (button.id === 'battle' && !battle.active) battle.start(chosen ? world.type : 'space');
+    if (button.id === 'free') battle.leave();
+    return;
+  }
+  if (battle.active) return battle.press(button, event.pointerId);
   if (button.dataset.walk) {
     world.blast = null;
     button.setPointerCapture(event.pointerId);
@@ -83,6 +94,7 @@ function press(event) {
     rebuild();
     burst(screen.width / 2, screen.height / 2);
   } else if (button.id === 'change') {
+    chosen = true;
     world.type = types[(types.indexOf(world.type) + 1) % types.length];
     spiral.hidden = world.type !== 'space';
     world.blast = null;
@@ -98,6 +110,7 @@ function press(event) {
 }
 
 function update(seconds) {
+  if (battle.active) return battle.update(seconds);
   world.time += seconds;
   world.attack = Math.max(0, world.attack - seconds);
   const blast = world.blast;
@@ -133,6 +146,7 @@ function towerAt(tower, horizontal, vertical, rotation = 0) {
 }
 
 function draw() {
+  if (battle.active) return battle.draw();
   const { scale, width, height, ground, camera } = view();
   ctx.scale(scale, scale);
   drawCity(ctx, width, height, ground, camera, world.time);
@@ -156,14 +170,15 @@ function draw() {
 }
 
 runGame({
-  world, draw, update,
+  world, battle, draw, update,
   start() {
     controls.hidden = false;
     controls.addEventListener('pointerdown', press);
     controls.addEventListener('lostpointercapture', event => {
+      battle.release(event.pointerId);
       if (world.pointer === event.pointerId) world.pointer = null;
     });
-    window.addEventListener('blur', () => { world.pointer = null; });
+    window.addEventListener('blur', () => { world.pointer = null; battle.release(); });
     on('tap', point => { burst(point.x, point.y, {count: 4}); sfx.boop(); });
   }
 });

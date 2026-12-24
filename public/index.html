@@ -14,16 +14,25 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>Christian's Game</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="game/battle.css">
 </head>
 <body>
   <canvas id="game" aria-label="Christian's game"></canvas>
   <div id="controls" hidden>
     <div class="row top">
       <button id="change" aria-label="Change monster">🦖</button>
-      <strong>FREE PLAY</strong>
+      <div class="modes">
+        <button id="free" aria-pressed="true">🏙️ Free Play</button>
+        <button id="battle" aria-pressed="false">⚔️ Battle</button>
+      </div>
       <button id="reset" aria-label="Rebuild city">↻</button>
     </div>
+    <div id="health" hidden>
+      <div><strong></strong><meter min="0" max="10" aria-label="Your health"></meter></div>
+      <div><strong></strong><meter min="0" max="10" aria-label="Opponent health"></meter></div>
+    </div>
     <div class="row bottom">
+      <button id="again" hidden></button>
       <button data-walk="-1" aria-label="Walk left">◀︎</button>
       <button data-walk="1" aria-label="Walk right">▶︎</button>
       <button id="spiral" aria-label="Super Crystal Spiral Blast" hidden>⚡</button>

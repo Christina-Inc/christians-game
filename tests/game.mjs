@@ -2,6 +2,49 @@ import assert from 'node:assert/strict';
 
 export async function check(page) {
   const state = () => page.evaluate(() => window.__game.game.world);
+  const fight = () => page.evaluate(() => window.__game.game.battle);
+  const { width, height } = page.viewportSize();
+  const shot = name => page.screenshot({ path: `screenshots/${name}-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
+  await page.tap('#battle');
+  assert.equal((await fight()).player.type, 'space');
+  assert.equal((await fight()).rival.type, 'ice');
+  await page.tap('[data-walk="1"]');
+  await page.waitForFunction(() => window.__game.game.battle.player.x > 230);
+  await page.waitForFunction(() => window.__game.game.battle.warning > 0);
+  await shot('warning');
+  await page.waitForFunction(() => window.__game.game.battle.player.hp === 8);
+  await page.tap('#grab');
+  assert.ok((await fight()).held);
+  await page.tap('#grab');
+  await page.waitForFunction(() => window.__game.game.battle.rival.hp === 7);
+  await page.tap('#spiral');
+  await page.waitForFunction(() => window.__game.game.battle.blast?.age > .45);
+  await shot('battle');
+  await page.waitForFunction(() => window.__game.game.battle.rival.hp === 4);
+  for (const hp of [2, 0]) {
+    await page.waitForFunction(() => window.__game.game.battle.warning > 0);
+    await page.tap('#smash');
+    assert.equal((await fight()).rival.hp, hp);
+  }
+  assert.equal((await fight()).result, 'win');
+  await page.waitForTimeout(700);
+  await shot('win');
+  await page.tap('#again');
+  assert.notEqual((await fight()).rival.type, 'ice');
+  assert.equal((await fight()).player.hp, 10);
+  assert.equal((await fight()).rival.hp, 10);
+  await page.tap('#change');
+  assert.equal((await fight()).player.type, 'robot');
+  if (width > height) {
+    await page.waitForFunction(() => window.__game.game.battle.result === 'loss', null, { timeout: 60000 });
+    await shot('loss');
+    await page.tap('#again');
+    assert.equal((await fight()).result, null);
+    assert.equal((await fight()).player.hp, 10);
+  }
+  await page.tap('#free');
+  assert.equal((await fight()).active, false);
+  assert.equal((await state()).type, 'lava');
   await page.tap('#grab');
   assert.ok((await state()).held);
   await page.tap('#grab');
