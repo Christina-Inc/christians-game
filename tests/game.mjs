@@ -28,7 +28,8 @@ export async function check(page) {
   const { width, height } = page.viewportSize();
   const shot = name => page.screenshot({ path: `screenshots/${name}-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
   assert.ok(await page.isVisible('#spiral'));
-  await page.tap('#battle');
+  assert.equal((await fight()).player.color, 'classic');
+  assert.equal((await fight()).player.spikes, 'crystal');
   assert.equal((await fight()).player.type, 'space');
   assert.equal((await fight()).rival.type, 'ice');
   await page.tap('[data-walk="1"]');
@@ -36,6 +37,8 @@ export async function check(page) {
   await page.waitForFunction(() => window.__game.game.battle.warning > 0);
   await shot('warning');
   await page.waitForFunction(() => window.__game.game.battle.player.hp === 8);
+  await page.tap('#reset');
+  assert.equal((await fight()).player.hp, 8);
   await page.tap('#grab');
   assert.ok((await fight()).held);
   await page.tap('#grab');
@@ -62,18 +65,26 @@ export async function check(page) {
   assert.equal((await fight()).player.hp, 10);
   assert.equal((await fight()).rival.hp, 10);
   assert.ok(await page.isVisible('#spiral'));
-  await page.tap('#change');
-  assert.equal((await fight()).player.type, 'robot');
   if (width > height) {
+    const opponent = (await fight()).rival.type;
     await page.waitForFunction(() => window.__game.game.battle.result === 'loss', null, { timeout: 60000 });
     await shot('loss');
     await page.tap('#again');
     assert.equal((await fight()).result, null);
     assert.equal((await fight()).player.hp, 10);
+    assert.equal((await fight()).rival.type, opponent);
   }
+  const punch = await page.locator('#smash').boundingBox();
+  for (let taps = 0; taps < 90 && !(await fight()).result; taps++) {
+    await page.touchscreen.tap(punch.x + punch.width / 2, punch.y + punch.height / 2);
+    await page.waitForTimeout(100);
+  }
+  assert.equal((await fight()).result, 'win');
+  assert.ok((await fight()).player.hp < 10);
   await page.tap('#free');
   assert.equal((await fight()).active, false);
-  assert.equal((await state()).type, 'lava');
+  assert.equal((await state()).type, 'space');
+  await checkWalking(page, state);
   await page.tap('#grab');
   assert.ok((await state()).held);
   await page.tap('#grab');
@@ -92,7 +103,7 @@ export async function check(page) {
     await page.tap('#change');
     assert.ok(await page.isHidden('#controls'));
     await page.tap(`[data-type="${type}"]`);
-    await page.tap('#play');
+    await page.tap('#explore');
     assert.equal((await state()).type, type);
     assert.ok(await page.isVisible('#spiral'));
     await page.tap('#reset');
@@ -106,6 +117,7 @@ export async function check(page) {
     await page.tap('#reset');
     assert.equal((await state()).blast, null);
     await page.tap('#battle');
+    await page.tap('#reset');
     await page.tap('#reset');
     assert.equal((await fight()).player.type, type);
     await page.tap('#spiral');

@@ -18,15 +18,23 @@ function fighter(type, x) {
   return { type, x, hp: 10, stride: 0, attack: 0, hurt: 0, velocity: 0 };
 }
 
-export function createBattle(types, towerAt) {
+export function createBattle(types, towerAt, look) {
   const health = document.querySelector('#health');
   const again = document.querySelector('#again');
   const grab = document.querySelector('#grab');
   const spiral = document.querySelector('#spiral');
+  const reset = document.querySelector('#reset');
+  let confirmReset;
+  function cancelReset() {
+    clearTimeout(confirmReset);
+    confirmReset = null;
+    reset.textContent = '↻';
+  }
   const battle = { active: false, start, leave, press, release, update, draw };
   let player, rival, freeControls;
 
   function mode(active) {
+    cancelReset();
     battle.active = active;
     health.hidden = !active;
     again.hidden = true;
@@ -39,9 +47,10 @@ export function createBattle(types, towerAt) {
     if (!battle.active) freeControls = { grab: grab.textContent };
     mode(true);
     player = fighter(type, 230);
+    Object.assign(player, { color: look.color, spikes: look.spikes });
     rival = fighter(type === opponent ? types[(types.indexOf(type) + 1) % types.length] : opponent, 670);
     Object.assign(battle, { player, rival, time: 0, pointer: null, step: 0, result: null,
-      warning: 0, rest: .65, held: null, flying: null, blast: null, rebuild: 0, follow: 0, debris: null });
+      warning: 0, punches: 0, counter: false, rest: .65, held: null, flying: null, blast: null, rebuild: 0, follow: 0, debris: null });
     grab.textContent = '✋';
     health.querySelector('strong').textContent = `YOU · ${names[type]}`;
     health.querySelector('div:last-child strong').textContent = names[rival.type];
@@ -66,7 +75,11 @@ export function createBattle(types, towerAt) {
     burst((left + target.x + (target === player ? 55 : -55)) * scale, (ground - 120) * scale, { what: '✨', count: 4 });
     shake(.13);
     health.querySelectorAll('meter')[target === player ? 0 : 1].value = target.hp;
-    if (target === rival) {
+    if (target === rival && damage === 2 && ++battle.punches === 2) {
+      battle.counter = true;
+      battle.warning = .95;
+      battle.rest = 0;
+    } else if (target === rival && !battle.counter) {
       battle.warning = 0;
       battle.rest = .5;
       rival.attack = 0;
@@ -81,9 +94,14 @@ export function createBattle(types, towerAt) {
 
   function press(button, pointer) {
     const next = type => types[(types.indexOf(type) + 1) % types.length];
-    if (button === again) return start(player.type, next(rival.type));
-    if (button.id === 'reset') return start(player.type, rival.type);
-    if (button.id === 'change') return start(next(player.type), rival.type);
+    if (button === again) return start(player.type, battle.result === 'loss' ? rival.type : next(rival.type));
+    if (button === reset) {
+      if (confirmReset) return start(player.type, rival.type);
+      reset.textContent = '↻?';
+      confirmReset = setTimeout(cancelReset, 1800);
+      return;
+    }
+    if (confirmReset) cancelReset();
     if (battle.result) return;
     if (button.dataset.walk) {
       button.setPointerCapture(pointer);
@@ -131,12 +149,16 @@ export function createBattle(types, towerAt) {
       attacker.attack = Math.max(0, previous - dt);
       const gap = rival.x - player.x;
       if (previous > .32 && gap > 235) {
-        const step = Math.min(gap - 235, (attacker === player ? 560 : 275) * dt);
+        const step = Math.min(gap - 235, (attacker === player || battle.counter ? 560 : 275) * dt);
         attacker.x += attacker === player ? step : -step;
         attacker.stride = battle.time * 12;
       }
       if (previous > .32 && attacker.attack <= .32 && rival.x - player.x <= 244) {
         hit(attacker === player ? rival : player, 2);
+      }
+      if (attacker === rival && previous > .32 && attacker.attack <= .32) {
+        battle.counter = false;
+        battle.punches = 0;
       }
     }
     if (battle.result) return;
@@ -188,7 +210,7 @@ export function createBattle(types, towerAt) {
       ctx.save();
       ctx.transform(1, 0, -body.lean, body.squash, 0, 0);
       if (monster.type === 'dragon') ctx.scale(.8, .8);
-      const origin = drawMonster(ctx, monster.type, time, monster.stride, monster === player && blast ? 1 : strike);
+      const origin = drawMonster(ctx, monster, time, monster.stride, monster === player && blast ? 1 : strike);
       if (monster === player) mouth = origin;
       ctx.restore();
       if (monster === player) {

@@ -100,7 +100,7 @@ h1 {
 h1 span { display: block; color: #ffdf65; }
 #tray {
   position: absolute; inset: auto 0 0; display: grid;
-  grid-template-columns: 6fr 3fr 2fr; gap: 1.6vmin;
+  grid-template-columns: 6fr 3fr 3fr; gap: 1.6vmin;
   padding: 2vmin 2.4vw max(2.3vmin, env(safe-area-inset-bottom));
   background: linear-gradient(#26254e, #100f28); border-top: 2px solid #817ac8;
   box-shadow: 0 -8px 24px #110a3366;
@@ -135,8 +135,10 @@ button canvas, button svg { position: absolute; inset: 0; margin: auto; width: 1
 #tray button:active { transform: scale(.94); }
 #change { position: relative; background: #493582; color: #ffe674; text-align: right; line-height: 1; text-shadow: 0 2px 3px black; isolation: isolate; }
 #change canvas { z-index: -1; width: 90%; height: 90%; }
-@media (max-width: 1050px), (orientation: portrait) {
-  #tray { grid-template-columns: 3fr 2fr; padding-inline: 4vw; }
+#tray #launch button { font: 900 2.5vmin system-ui; }
+#tray #play { background: linear-gradient(#ad59f8,#5925b9); color: white; box-shadow: inset 0 -6px #421a91; }
+@media (max-width: 1150px), (orientation: portrait) {
+  #tray { grid-template-columns: 1fr 1fr; padding-inline: 4vw; }
   #colors { grid-column: 1 / -1; justify-content: space-around; }
   #colors button { flex: none; width: max(88px, 11vmin); }
 }
