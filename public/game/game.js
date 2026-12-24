@@ -5,7 +5,7 @@ import { advanceBlast, drawBlast } from './blast.js';
 import { createBattle } from './battle.js';
 import { advanceFlight, advanceGrip, drawArm, drawLoad, pickup, pose } from './motion.js';
 
-const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
+import { createStudio } from './studio.js';
 const controls = document.querySelector('#controls');
 const grab = document.querySelector('#grab');
 const spiral = document.querySelector('#spiral');
@@ -96,8 +96,7 @@ function press(event) {
     chosen = true;
     world.type = types[(types.indexOf(world.type) + 1) % types.length];
     world.blast = null;
-    const { scale, camera, ground } = view();
-    burst((world.position - camera) * scale, (ground - 100) * scale);
+    studio.open();
   } else if (button === spiral) {
     if (!world.blast) fire();
   } else {
@@ -156,10 +155,17 @@ function draw() {
   if (world.blast) drawBlast(ctx, world.blast, mouth);
 }
 
+function play() {
+  studio.close();
+  controls.hidden = false;
+  sfx.ding();
+}
+
 runGame({
   world, battle, draw, update,
   start() {
-    controls.hidden = false;
+    play();
+    studio.play.addEventListener('pointerup', play);
     controls.addEventListener('pointerdown', press);
     controls.addEventListener('lostpointercapture', event => {
       battle.release(event.pointerId);

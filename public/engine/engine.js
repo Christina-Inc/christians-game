@@ -15,7 +15,7 @@ import { drawEffects, shakeOffset } from "./effects.js";
 
 export { ctx, screen } from "./screen.js";
 export { on, near } from "./input.js";
-export { tone, tune, sfx } from "./sound.js";
+export { unlock, tone, tune, sfx } from "./sound.js";
 export { drawSprite, drawText, preload } from "./sprites.js";
 export { burst, shake } from "./effects.js";
 
@@ -62,9 +62,12 @@ export function runGame(game) {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
-  showButton("▶", () => {
+  const start = () => {
     unlock();
     window.__game.running = true;
     game.start?.();
-  });
+  };
+  if (game.startButton) {
+    game.startButton.addEventListener('pointerup', start, { once: true });
+  } else showButton("▶", start);
 }

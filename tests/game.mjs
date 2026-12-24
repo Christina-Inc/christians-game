@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
 import { checkWalking } from './walking.mjs';
 
+export async function beforePlay(page) {
+  const { width, height } = page.viewportSize();
+  assert.equal(await page.locator('#forms button').count(), 6);
+  assert.ok(await page.isVisible('[data-type="space"][aria-pressed=true]'));
+  await page.tap('[data-color="classic"]');
+  await page.tap('[data-spikes="crystal"]');
+  for (const size of [{width: height, height: width}, {width, height}]) {
+    await page.setViewportSize(size);
+    assert.ok(await page.locator('#tray button').evaluateAll(buttons => buttons.every(button => {
+      const rect = button.getBoundingClientRect();
+      return rect.width >= 88 && rect.height >= 88 && rect.left >= 0 && rect.right <= innerWidth &&
+        rect.top >= 0 && rect.bottom <= innerHeight && button.contains(document.elementFromPoint(
+          rect.left + rect.width / 2, rect.top + rect.height / 2));
+    })));
+    assert.ok(await page.isVisible('[data-color="classic"][aria-pressed=true]'));
+    assert.ok(await page.isVisible('[data-spikes="crystal"][aria-pressed=true]'));
+  }
+  await page.waitForTimeout(420);
+  await page.screenshot({path: `screenshots/mixed-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css'});
+}
+
 export async function check(page) {
   const state = () => page.evaluate(() => window.__game.game.world);
   const fight = () => page.evaluate(() => window.__game.game.battle);
@@ -69,6 +90,9 @@ export async function check(page) {
   await page.waitForFunction(() => window.__game.game.world.pointer === null);
   for (const type of ['ice', 'dragon', 'space', 'robot', 'classic', 'lava']) {
     await page.tap('#change');
+    assert.ok(await page.isHidden('#controls'));
+    await page.tap(`[data-type="${type}"]`);
+    await page.tap('#play');
     assert.equal((await state()).type, type);
     assert.ok(await page.isVisible('#spiral'));
     await page.tap('#reset');
