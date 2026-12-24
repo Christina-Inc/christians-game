@@ -3,6 +3,7 @@ import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { drawBlast } from './blast.js';
 import { createBattle } from './battle.js';
+import { setupMusicPicker } from './music-picker.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -76,6 +77,7 @@ function press(event) {
   const button = event.target.closest('button');
   if (!button) return;
   sfx.boop();
+  if (button.id === 'mute') return; // music-picker.js handles it
   if (button.id === 'battle' || button.id === 'free') {
     world.pointer = null;
     world.step = 0;
@@ -168,6 +170,8 @@ function draw() {
   drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
   if (world.blast) drawBlast(ctx, world.blast);
 }
+
+setupMusicPicker();
 
 runGame({
   world, battle, draw, update,

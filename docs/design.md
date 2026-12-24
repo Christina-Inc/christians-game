@@ -33,6 +33,7 @@ Christina and her 5-year-old nephew Christian want to build a game together in o
 | `screen.js` | Full-screen canvas at device pixel density, resized on rotation. `screen.unit` (1/8 of the shorter side) keeps sizes consistent across iPads. |
 | `input.js` | `on("tap" \| "dragStart" \| "drag" \| "dragEnd", fn)` over pointer events (multi-touch, mouse fallback). `near()` for generous hit tests. |
 | `sound.js` | Web Audio synthesis: `tone`, `tune` and ready-made `sfx` (ding, boop, boing, uhOh, tada, wahWah). No audio files. |
+| `music.js` | One looping music track from a file picked on the device: `setTrack`, `playMusic`, `stopMusic`, `setMuted`. Never stacks copies. |
 | `sprites.js` | `drawSprite(what, …)`, where `what` is an emoji or an image file in `public/art/`, so a photo of his drawing becomes a sprite by file name. `drawText` for big outlined text. |
 | `effects.js` | `burst` (sparkles or any emoji) and `shake`, so every tap feels good (R3). |
 | `engine.js` | `runGame({start, update, draw})`: a start screen whose big Play button unlocks iPad audio, then the loop. Also `showButton` for full-screen single-button screens such as "try again", and `background`. Re-exports everything, so a game imports from one place. |

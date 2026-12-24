@@ -1,3 +1,4 @@
+import { checkMusic } from './music.mjs';
 import assert from 'node:assert/strict';
 
 export async function check(page) {
@@ -81,4 +82,5 @@ export async function check(page) {
       await page.screenshot({ path: `screenshots/${type}-${width > height ? 'landscape' : 'portrait'}.png` });
     }
   }
+  await checkMusic(page);
 }

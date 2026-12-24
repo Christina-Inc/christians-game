@@ -1,4 +1,4 @@
-import { ctx, screen, burst, shake, drawText } from '../engine/engine.js';
+import { ctx, screen, burst, shake, drawText, playMusic, stopMusic } from '../engine/engine.js';
 import { drawMonster } from './monster.js';
 import { drawBlast } from './blast.js';
 import { drawCity } from './city.js';
@@ -37,6 +37,7 @@ export function createBattle(types, towerAt) {
   function start(type, opponent = 'ice') {
     if (!battle.active) freeControls = { grab: grab.textContent, spiral: spiral.hidden };
     mode(true);
+    playMusic(); // no-op while already playing, so rematches never stack tracks
     player = fighter(type, 230);
     rival = fighter(type === opponent ? types[(types.indexOf(type) + 1) % types.length] : opponent, 670);
     Object.assign(battle, { player, rival, time: 0, pointer: null, step: 0, result: null,
@@ -51,6 +52,7 @@ export function createBattle(types, towerAt) {
   function leave() {
     if (!battle.active) return;
     mode(false);
+    stopMusic();
     grab.textContent = freeControls.grab;
     spiral.hidden = freeControls.spiral;
   }
