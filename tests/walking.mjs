@@ -41,7 +41,7 @@ export async function checkWalking(page, state) {
   await touch('touchMove', {...left, id: right.id});
   await moving(-1);
   const carrying = await state();
-  assert.equal(carrying.held.x, carrying.position);
+  assert.equal(carrying.held.x, carrying.position - 116);
   const {width, height} = page.viewportSize();
   await page.screenshot({path: `screenshots/carry-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css'});
   const {held} = await state();

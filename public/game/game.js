@@ -3,7 +3,7 @@ import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { drawBlast } from './blast.js';
 import { walking } from './walk.js';
-import { lift, updateThrow, drawThrow } from './throw.js';
+import { lift, updateThrow, drawThrow, planted, brace } from './throw.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -75,7 +75,7 @@ function liftOrThrow() {
     return;
   }
   closest.gone = true;
-  world.held = lift(closest);
+  world.held = lift(closest, world.facing);
   grab.textContent = '💨';
 }
 
@@ -117,7 +117,7 @@ function update(seconds) {
     }
     if (blast.age >= 1.45) world.blast = null;
   }
-  if (!blast && (world.pointer !== null || world.step > 0)) {
+  if (!blast && !planted(world) && (world.pointer !== null || world.step > 0)) {
     world.position = Math.min(4490, Math.max(190, world.position + world.facing * 220 * seconds));
     world.stride += seconds * 9;
     world.step -= seconds;
@@ -143,11 +143,14 @@ function draw() {
       towerAt(tower, tower.position, 0);
     }
   }
-  drawThrow(world);
+  ctx.save();
   ctx.translate(world.position, 0);
+  brace(world);
   ctx.scale(world.facing, 1);
   drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
   if (world.blast) drawBlast(ctx, world.blast);
+  ctx.restore();
+  drawThrow(world);
 }
 
 runGame({
