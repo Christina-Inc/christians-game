@@ -1,6 +1,6 @@
 // Sound: noises and simple tunes made in code with the Web Audio API.
 //
-// No audio files needed (play() also accepts files in public/sounds/ later).
+// No audio files needed. For a looping music track, see music.js.
 // iPad Safari only allows sound after a tap; the engine calls unlock() from
 // the start button, so games never need to.
 
@@ -9,7 +9,13 @@ let audio = null;
 /** Creates the audio context. Called by the engine from the start tap. */
 export function unlock() {
   if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)();
-  if (audio.state === "suspended") audio.resume();
+  // iPad Safari also uses "interrupted" (after a call or app switch).
+  if (audio.state !== "running") audio.resume();
+}
+
+/** The shared audio context, or null before the first unlock(). */
+export function audioContext() {
+  return audio;
 }
 
 /**
