@@ -14,6 +14,7 @@ const battle = createBattle(types, towerAt);
 let chosen = false;
 
 function rebuild() {
+  walk.clear();
   Object.assign(world, {
     position: 510, facing: 1, stride: 0, step: 0, attack: 0, pointer: null,
     held: null, flying: null, blast: null, follow: 0, debris: null,
@@ -87,9 +88,7 @@ function press(event) {
   if (button.dataset.walk) {
     world.blast = null;
     button.setPointerCapture(event.pointerId);
-    world.pointer = event.pointerId;
-    world.facing = Number(button.dataset.walk);
-    world.step = .18;
+    walk.steer(event.pointerId, button);
   } else if (button.id === 'reset') {
     rebuild();
     burst(screen.width / 2, screen.height / 2);
@@ -145,6 +144,7 @@ function draw() {
   const body = pose(world, world.position, world.facing);
   ctx.save();
   ctx.translate(world.position, 0);
+  brace(world);
   ctx.scale(world.facing, 1);
   ctx.transform(1, 0, -body.lean, body.squash, 0, 0);
   const mouth = drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);

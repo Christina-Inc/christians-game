@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { checkWalking } from './walking.mjs';
 
 export async function check(page) {
   const state = () => page.evaluate(() => window.__game.game.world);
