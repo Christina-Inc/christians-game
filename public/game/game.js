@@ -160,7 +160,6 @@ function draw() {
 
 function play() {
   studio.close();
-  spiral.hidden = world.type !== 'space';
   controls.hidden = false;
   sfx.ding();
 }

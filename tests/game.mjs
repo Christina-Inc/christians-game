@@ -26,7 +26,6 @@ export async function check(page) {
   assert.equal((await state()).type, 'space');
   assert.equal((await state()).color, 'classic');
   assert.equal((await state()).spikes, 'crystal');
-  assert.ok(await page.isVisible('#spiral'));
   await page.tap('#grab');
   assert.ok((await state()).held);
   await page.tap('#grab');
@@ -48,7 +47,6 @@ export async function check(page) {
     assert.equal((await state()).type, type);
     assert.equal((await state()).color, 'classic');
     assert.equal((await state()).spikes, 'crystal');
-    assert.equal(await page.isVisible('#spiral'), type === 'space');
     if (type === 'space') {
       await page.tap('#reset');
       await page.tap('#spiral');
