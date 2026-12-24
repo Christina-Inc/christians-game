@@ -1,4 +1,4 @@
-const palettes = {
+export const palettes = {
   lava: ["#201933", "#484057", "#a99ab0", "#ff4714", "#ffda56"],
   ice: ["#23376a", "#91b5ee", "#edfaff", "#59eaff", "#ffffff"],
   space: ["#180d4a", "#51339d", "#ab95ff", "#ee45ff", "#9affff"],
@@ -10,8 +10,8 @@ const palettes = {
 const paths = new Map();
 const ink = "#100e20";
 
-export function drawMonster(ctx, type, time, stride, attack) {
-  const [shade, rock, edge, fire, core] = palettes[type] || palettes.lava;
+export function drawMonster(ctx, {type, color = type, spikes = type === 'ice' ? 'crystal' : 'blade'}, time, stride, attack) {
+  const [shade, rock, edge, fire, core] = palettes[color];
   const breath = Math.sin(time * 2.6);
   const swing = Math.sin(stride);
   const bob = breath * 2 - swing * swing * 5;
@@ -92,14 +92,16 @@ export function drawMonster(ctx, type, time, stride, attack) {
   }
 
   const horn = gradient(-36, 5, "#fffbee", core, fire);
-  const plates = type === "dragon" ? [] : [[-94,-109,0.5],[-77,-135,0.7],[-53,-153,0.9],[-25,-162,1],[3,-174,1.1],[22,-187,0.85]];
+  const plates = [[-94,-109,0.5],[-77,-135,0.7],[-53,-153,0.9],[-25,-162,1],[3,-174,1.1],[22,-187,0.85]];
   for (const [left, top, size] of plates) {
     ctx.save();
     ctx.translate(left, top);
     ctx.scale(size, size);
-    if (type === "ice") {
+    if (spikes === 'crystal') {
       paint("M-12 8 L-37-22-23-21-34-53-11-40-6-61 4-32 14-38 13 4Z", horn, shade, 2);
-      paint("M-6-58 L-10-9-31-49-14-7 4 5Z", "#67bafa", null);
+      paint("M-6-58 L-10-9-31-49-14-7 4 5Z", rock, null);
+    } else if (spikes === 'bolt') {
+      paint('M-12 8 L-48-27 -30-25 -54-62 -11-34 -22-35 14 2Z', horn, ink, 3);
     } else paint("M-12 8 L-18-13-34-36 Q-2-32 14 2Z", horn, ink, 3);
     paint("M-31-34 L-8-11 0 7-12 6-17-13Z", shade + "99", null);
     ctx.restore();
@@ -124,6 +126,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
   leg(34, -1, false);
   if (type === "dragon") {
     const crown = gradient(-36, 0, core, edge, rock);
+    let mouth;
     for (const [left, top, angle, phase] of [[53,-314,0.12,0],[102,-231,0.08,2],[81,-155,-0.19,4]]) {
       ctx.save();
       ctx.translate(left + attack * 12, top + bob + 5 * Math.sin(time * 3 + phase));
@@ -136,6 +139,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
         ctx.stroke(neck);
       }
       ctx.rotate(angle + 0.06 * Math.sin(time * 3 + phase) - attack * .18);
+      if (attack === 1 && phase === 2) mouth = ctx.getTransform().transformPoint({ x: 37, y: 10 });
       paint("M-7-4 L38-3 35 23 3 9Z", fire);
       paint("M-7 0 Q12 14 40 18 L35 25 Q9 24-12 9Z", crown);
       paint("M-13-8 Q-32-15-43-38 L-12-22-22-43 5-22 3-34 19-14Z", crown);
@@ -147,12 +151,13 @@ export function drawMonster(ctx, type, time, stride, attack) {
       ctx.restore();
     }
     ctx.restore();
-    return;
+    return mouth;
   }
   ctx.translate(52 + attack * 3, -185 + bob);
   ctx.rotate(-0.16 * attack + breath * 0.022);
   if (type === "ice") {
     ctx.rotate(-0.52);
+    const mouth = attack === 1 && ctx.getTransform().transformPoint({ x: 51, y: 0 });
     paint("M-40 17 L-30-33-13-47 3-43 13-47 30-38 54-34 65-24 62-13 16-9 0 28Z", gradient(-46,20), ink, 3);
     paint("M-9-11 L59-14 45 24-7 15Z", shade);
     paint("M4-12 l5 9 5-9 6 7 4-8 6 9 5-9 6 7 5-8 5 9 5-9", core, null);
@@ -162,7 +167,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
     paint("M-35-14 L-14-26-2-14-15 6-38 8-24-4Z", gradient(-26,8));
     crack("M-29-13 L-17-10-10-16 M-17-10 L-19-2");
     ctx.restore();
-    return;
+    return mouth;
   }
   ctx.save();
   ctx.rotate(0.48 * attack);
@@ -179,5 +184,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
   paint("M16-21 Q24-17 17-10 Q12-15 16-21 M44-10 Q54-16 50-8Z", ink, null);
   paint("M14-19 h4 v4 h-4Z", "white", null);
   paint("M-7-29 L11-35 29-22 21-19Z", gradient(-35, -20));
+  const mouth = attack === 1 && ctx.getTransform().transformPoint({ x: 49, y: 12 });
   ctx.restore();
+  return mouth;
 }
