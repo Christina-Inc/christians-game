@@ -81,6 +81,12 @@ canvas {
   font: bold max(42px, 6vmin) system-ui;
 }
 .top button { width: max(88px, 10vmin); }
+#spiral {
+  margin-left: auto;
+  width: max(88px, 16vmin);
+  background: radial-gradient(circle, #461693 32%, #ca4fff 48%, #74ffff 61%, #5636cd 68%);
+  border-color: #fff;
+}
 #grab { margin-left: auto; background: linear-gradient(#26b9cb, #08688d); }
 #smash { background: linear-gradient(#ff9840, #c03d1d); }
 .row button:active { transform: scale(.91); }
