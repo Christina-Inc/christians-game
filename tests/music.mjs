@@ -1,14 +1,8 @@
-// Battle music checks. The recording lives in public/music/battle.wav, which
-// is git-ignored (private), so CI has no track: then only the silent,
-// no-music behaviour is checked. With the file present, this checks a fresh
-// browser session starts music from the one Battle tap, plus loop, mute and
-// no stacking on rematch.
+// Battle music checks for public/music/battle.wav: a fresh browser session
+// starts the song from one Battle tap without downloading it at load, and it
+// loops, mutes, never stacks on rematch and stops in Free Play.
 import assert from 'node:assert/strict';
-import { access } from 'node:fs/promises';
 import { devices } from 'playwright';
-
-const track = new URL('../public/music/battle.wav', import.meta.url);
-const hasTrack = await access(track).then(() => true, () => false);
 
 // Counts every media element that starts playing, from page load on.
 const countPlayers = () => {
@@ -23,10 +17,16 @@ async function freshBattle(page, deviceName) {
   const context = await page.context().browser().newContext({ ...devices[deviceName] });
   const fresh = await context.newPage();
   await fresh.addInitScript(countPlayers);
+  let loaded = 0; // requests for the song before the Battle tap
+  const count = request => { if (request.url().endsWith('/music/battle.wav')) loaded += 1; };
+  fresh.on('request', count);
   await fresh.goto(page.url());
   await fresh.waitForSelector('#forms canvas');
   assert.equal(await fresh.locator('input[type=file]').count(), 0, 'no file picker');
   await fresh.waitForFunction(async () => (await import('/engine/engine.js')).musicState().hasTrack);
+  await fresh.waitForTimeout(1500);
+  fresh.off('request', count);
+  assert.equal(loaded, 0, 'the song must not download before Battle');
   await fresh.tap('#play');
   await fresh.waitForFunction(async () => {
     const s = (await import('/engine/engine.js')).musicState();
@@ -41,21 +41,12 @@ async function freshBattle(page, deviceName) {
   await fresh.waitForTimeout(400);
   await fresh.screenshot({ path: `screenshots/music-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
   await context.close();
-  return state;
+  return { ...state, loaded };
 }
 
 export async function checkMusic(page, deviceName) {
   const music = () => musicOf(page);
   const tap = async selector => { await page.tap(selector); await page.waitForTimeout(150); };
-  if (!hasTrack) {
-    assert.equal(await page.isHidden('#mute'), true);
-    await tap('#battle');
-    assert.equal((await music()).playing, false);
-    await tap('#free');
-    console.log('  music: no public/music/battle.wav, checked silent battles only');
-    return;
-  }
-
   const fresh = await freshBattle(page, deviceName);
 
   // Same session as the rest of the test: rematch every way, never stacking.
@@ -95,5 +86,7 @@ export async function checkMusic(page, deviceName) {
   state = await music();
   assert.equal(state.playing, false);
   assert.equal(state.time, 0);
-  console.log(`  music: fresh one-tap Battle ok, ${fresh.duration.toFixed(1)}s WAV looped, mute ok, no stacking`);
+  await page.waitForTimeout(500);
+  assert.equal((await music()).playing, false, 'Free Play stays quiet');
+  console.log(`  music: fresh one-tap Battle ok, ${fresh.loaded} song requests before the tap, ${fresh.duration.toFixed(1)}s WAV looped, mute ok, no stacking`);
 }

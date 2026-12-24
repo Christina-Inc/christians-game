@@ -18,7 +18,7 @@ const MUTE_KEY = "music-muted";
 
 const element = new Audio();
 element.loop = true;
-element.preload = "auto";
+element.preload = "none"; // nothing downloads until the first play, so game load never waits
 element.setAttribute("playsinline", "");
 
 let url = null;
@@ -66,14 +66,14 @@ document.addEventListener("visibilitychange", () => {
 });
 
 /**
- * Uses the audio file at `src` as the track; replaces any old one. Resolves
- * true once the file can play, or false if it is missing or unplayable.
+ * Uses the audio file at `src` as the track; replaces any old one. Nothing is
+ * downloaded until playMusic(). Resolves true once the file can play, or false
+ * if it is missing or unplayable.
  */
 export function setTrack(src) {
   url = src || null;
   if (url) element.src = url;
   else element.removeAttribute("src");
-  element.load();
   tryPlay();
   if (!url) return Promise.resolve(false);
   return new Promise((resolve) => {

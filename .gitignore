@@ -2,5 +2,3 @@ node_modules/
 tests/screenshots/
 .vercel
 
-# Battle music recording: private, copied in before serving/deploying. Never commit it.
-public/music/

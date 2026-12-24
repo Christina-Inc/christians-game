@@ -2,9 +2,9 @@
 // battles. battle.js starts and stops it; this file loads the track and owns
 // the 🔊/🔇 mute button, which only appears when the song is there.
 //
-// The recording is not in git (see .gitignore): it is copied into
-// public/music/ before serving or deploying. Without it the game is silent
-// in battles and nothing breaks.
+// The track ships with the game (used with permission). Nothing is fetched at
+// load; the song streams from the first Battle tap. If it fails to load,
+// battles are silent and the mute button hides itself.
 
 import { setTrack, setMuted, musicState } from '../engine/engine.js';
 
@@ -23,5 +23,6 @@ export async function setupBattleMusic() {
     show();
   });
   show();
-  mute.hidden = !(await setTrack(BATTLE_TRACK));
+  mute.hidden = false;
+  if (!(await setTrack(BATTLE_TRACK))) mute.hidden = true;
 }
