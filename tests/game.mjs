@@ -15,8 +15,13 @@ export async function check(page) {
   await page.tap('[data-walk="1"]');
   await page.waitForFunction(position => window.__game.game.world.position > position, initial.position);
   await page.waitForFunction(() => window.__game.game.world.pointer === null);
-  for (const type of ['ice', 'space', 'robot', 'classic', 'lava']) {
+  for (const type of ['ice', 'dragon', 'space', 'robot', 'classic', 'lava']) {
     await page.tap('#change');
     assert.equal((await state()).type, type);
+    if (type === 'ice' || type === 'dragon') {
+      await page.waitForTimeout(600);
+      const { width, height } = page.viewportSize();
+      await page.screenshot({ path: `screenshots/${type}-${width > height ? 'landscape' : 'portrait'}.png` });
+    }
   }
 }

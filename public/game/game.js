@@ -2,7 +2,7 @@ import { runGame, burst, ctx, screen, shake, sfx, on } from '../engine/engine.js
 import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 
-const types = ['lava', 'ice', 'space', 'robot', 'classic'];
+const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
 const grab = document.querySelector('#grab');
 const world = { type: 'lava', time: 0 };
