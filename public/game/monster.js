@@ -124,6 +124,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
   leg(34, -1, false);
   if (type === "dragon") {
     const crown = gradient(-36, 0, core, edge, rock);
+    let mouth;
     for (const [left, top, angle, phase] of [[53,-314,0.12,0],[102,-231,0.08,2],[81,-155,-0.19,4]]) {
       ctx.save();
       ctx.translate(left + attack * 12, top + bob + 5 * Math.sin(time * 3 + phase));
@@ -136,6 +137,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
         ctx.stroke(neck);
       }
       ctx.rotate(angle + 0.06 * Math.sin(time * 3 + phase) - attack * .18);
+      if (attack === 1 && phase === 2) mouth = ctx.getTransform().transformPoint({ x: 37, y: 10 });
       paint("M-7-4 L38-3 35 23 3 9Z", fire);
       paint("M-7 0 Q12 14 40 18 L35 25 Q9 24-12 9Z", crown);
       paint("M-13-8 Q-32-15-43-38 L-12-22-22-43 5-22 3-34 19-14Z", crown);
@@ -147,12 +149,13 @@ export function drawMonster(ctx, type, time, stride, attack) {
       ctx.restore();
     }
     ctx.restore();
-    return;
+    return mouth;
   }
   ctx.translate(52 + attack * 3, -185 + bob);
   ctx.rotate(-0.16 * attack + breath * 0.022);
   if (type === "ice") {
     ctx.rotate(-0.52);
+    const mouth = attack === 1 && ctx.getTransform().transformPoint({ x: 51, y: 0 });
     paint("M-40 17 L-30-33-13-47 3-43 13-47 30-38 54-34 65-24 62-13 16-9 0 28Z", gradient(-46,20), ink, 3);
     paint("M-9-11 L59-14 45 24-7 15Z", shade);
     paint("M4-12 l5 9 5-9 6 7 4-8 6 9 5-9 6 7 5-8 5 9 5-9", core, null);
@@ -162,7 +165,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
     paint("M-35-14 L-14-26-2-14-15 6-38 8-24-4Z", gradient(-26,8));
     crack("M-29-13 L-17-10-10-16 M-17-10 L-19-2");
     ctx.restore();
-    return;
+    return mouth;
   }
   ctx.save();
   ctx.rotate(0.48 * attack);
@@ -179,5 +182,7 @@ export function drawMonster(ctx, type, time, stride, attack) {
   paint("M16-21 Q24-17 17-10 Q12-15 16-21 M44-10 Q54-16 50-8Z", ink, null);
   paint("M14-19 h4 v4 h-4Z", "white", null);
   paint("M-7-29 L11-35 29-22 21-19Z", gradient(-35, -20));
+  const mouth = attack === 1 && ctx.getTransform().transformPoint({ x: 49, y: 12 });
   ctx.restore();
+  return mouth;
 }

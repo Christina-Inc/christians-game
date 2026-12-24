@@ -1,7 +1,7 @@
 import { runGame, burst, ctx, screen, shake, sfx, on } from '../engine/engine.js';
 import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
-import { drawBlast } from './blast.js';
+import { advanceBlast, drawBlast } from './blast.js';
 import { createBattle } from './battle.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
@@ -23,10 +23,10 @@ function rebuild() {
 rebuild();
 
 function view() {
-  const scale = screen.unit / (world.type === 'space' && screen.height > screen.width ? 98 : 82);
+  const scale = screen.unit / (screen.height > screen.width ? 98 : 82);
   const width = screen.width / scale;
   const height = screen.height / scale;
-  const anchor = world.type === 'space' ? .5 - world.facing * .15 : .44;
+  const anchor = .5 - world.facing * .15;
   const camera = Math.max(0, Math.min(4680 - width, world.position - width * anchor));
   return { scale, width, height, camera, ground: height * .69 };
 }
@@ -96,12 +96,11 @@ function press(event) {
   } else if (button.id === 'change') {
     chosen = true;
     world.type = types[(types.indexOf(world.type) + 1) % types.length];
-    spiral.hidden = world.type !== 'space';
     world.blast = null;
     const { scale, camera, ground } = view();
     burst((world.position - camera) * scale, (ground - 100) * scale);
   } else if (button === spiral) {
-    if (!world.blast || world.blast.age >= 1) fire();
+    if (!world.blast) fire();
   } else {
     world.attack = .4;
     if (button === grab) liftOrThrow();
@@ -114,14 +113,7 @@ function update(seconds) {
   world.time += seconds;
   world.attack = Math.max(0, world.attack - seconds);
   const blast = world.blast;
-  if (blast) {
-    blast.age += seconds;
-    if (blast.age >= 1 && !blast.hit) {
-      blast.hit = true;
-      smash(world.position + world.facing * blast.distance / 2, blast.distance / 2 + 1);
-    }
-    if (blast.age >= 1.45) world.blast = null;
-  }
+  advanceBlast(world, seconds, beam => smash(world.position + world.facing * beam.distance / 2, beam.distance / 2 + 1));
   if (!blast && (world.pointer !== null || world.step > 0)) {
     world.position = Math.min(4490, Math.max(190, world.position + world.facing * 220 * seconds));
     world.stride += seconds * 9;
@@ -165,8 +157,8 @@ function draw() {
   ctx.translate(world.position, 0);
   ctx.scale(world.facing, 1);
   if (world.held) towerAt(world.held, 0, -245);
-  drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
-  if (world.blast) drawBlast(ctx, world.blast);
+  const mouth = drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
+  if (world.blast) drawBlast(ctx, world.blast, mouth);
 }
 
 runGame({

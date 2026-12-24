@@ -1,6 +1,6 @@
 import { ctx, screen, burst, shake, drawText } from '../engine/engine.js';
 import { drawMonster } from './monster.js';
-import { drawBlast } from './blast.js';
+import { advanceBlast, drawBlast } from './blast.js';
 import { drawCity } from './city.js';
 
 const names = { space: 'Purple', ice: 'Ice', dragon: 'Dragon', robot: 'Robot', classic: 'Classic', lava: 'Lava' };
@@ -35,13 +35,12 @@ export function createBattle(types, towerAt) {
   }
 
   function start(type, opponent = 'ice') {
-    if (!battle.active) freeControls = { grab: grab.textContent, spiral: spiral.hidden };
+    if (!battle.active) freeControls = { grab: grab.textContent };
     mode(true);
     player = fighter(type, 230);
     rival = fighter(type === opponent ? types[(types.indexOf(type) + 1) % types.length] : opponent, 670);
     Object.assign(battle, { player, rival, time: 0, pointer: null, step: 0, result: null,
       warning: 0, rest: .65, held: false, flight: null, blast: null, rebuild: 0 });
-    spiral.hidden = type !== 'space';
     grab.textContent = '✋';
     health.querySelector('strong').textContent = `YOU · ${names[type]}`;
     health.querySelector('div:last-child strong').textContent = names[rival.type];
@@ -52,7 +51,6 @@ export function createBattle(types, towerAt) {
     if (!battle.active) return;
     mode(false);
     grab.textContent = freeControls.grab;
-    spiral.hidden = freeControls.spiral;
   }
 
   function release(pointer = battle.pointer) {
@@ -116,21 +114,14 @@ export function createBattle(types, towerAt) {
       battle.step -= dt;
     }
     battle.rebuild = Math.max(0, battle.rebuild - dt);
-    const { flight, blast } = battle;
+    const { flight } = battle;
     if (flight && (flight.progress += dt / .75) >= 1) {
       battle.flight = null;
       battle.rebuild = .45;
       hit(rival, 3);
     }
     if (battle.result) return;
-    if (blast) {
-      blast.age += dt;
-      if (!blast.hit && blast.age >= 1) {
-        blast.hit = true;
-        hit(rival, 3);
-      }
-      if (blast.age >= 1.45) battle.blast = null;
-    }
+    advanceBlast(battle, dt, () => hit(rival, 3));
     if (battle.result) return;
     battle.rest -= dt;
     if (battle.rest > 0) return;
@@ -155,6 +146,7 @@ export function createBattle(types, towerAt) {
     ctx.translate(left, ground);
     const { flight, blast, warning, time } = battle;
     if (!battle.held && !flight && !battle.rebuild) towerAt({ index: 0 }, 450, 0);
+    let mouth;
     for (const monster of [player, rival]) {
       const facing = monster === player ? 1 : -1;
       ctx.save();
@@ -163,7 +155,8 @@ export function createBattle(types, towerAt) {
       if (monster.type === 'dragon') ctx.scale(.8, .8);
       if (monster === rival && warning) ctx.rotate(.16 * (1 - warning / windup));
       if (monster.hurt > .18) ctx.globalAlpha = .6;
-      drawMonster(ctx, monster.type, time, monster.stride, monster === player && blast ? 1 : monster.attack / .45);
+      const origin = drawMonster(ctx, monster.type, time, monster.stride, monster === player && blast ? 1 : monster.attack / .45);
+      if (monster === player) mouth = origin;
       ctx.restore();
       if (!monster.hp) drawText('💫', monster.x, -170, 65);
     }
@@ -179,7 +172,7 @@ export function createBattle(types, towerAt) {
     ctx.restore();
     if (blast) {
       ctx.translate(player.x, 0);
-      drawBlast(ctx, { age: blast.age, distance: rival.x - player.x });
+      drawBlast(ctx, { age: blast.age, distance: rival.x - player.x }, mouth);
     }
   }
 

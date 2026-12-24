@@ -5,6 +5,7 @@ export async function check(page) {
   const fight = () => page.evaluate(() => window.__game.game.battle);
   const { width, height } = page.viewportSize();
   const shot = name => page.screenshot({ path: `screenshots/${name}-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
+  assert.ok(await page.isVisible('#spiral'));
   await page.tap('#battle');
   assert.equal((await fight()).player.type, 'space');
   assert.equal((await fight()).rival.type, 'ice');
@@ -33,6 +34,7 @@ export async function check(page) {
   assert.notEqual((await fight()).rival.type, 'ice');
   assert.equal((await fight()).player.hp, 10);
   assert.equal((await fight()).rival.hp, 10);
+  assert.ok(await page.isVisible('#spiral'));
   await page.tap('#change');
   assert.equal((await fight()).player.type, 'robot');
   if (width > height) {
@@ -61,24 +63,27 @@ export async function check(page) {
   for (const type of ['ice', 'dragon', 'space', 'robot', 'classic', 'lava']) {
     await page.tap('#change');
     assert.equal((await state()).type, type);
-    assert.equal(await page.isVisible('#spiral'), type === 'space');
-    if (type === 'space') {
-      await page.tap('#reset');
-      await page.tap('#spiral');
-      await page.waitForFunction(() => window.__game.game.world.blast?.age > .5);
-      const { width, height } = page.viewportSize();
-      await page.screenshot({ path: `screenshots/spiral-${width > height ? 'landscape' : 'portrait'}.png` });
-      await page.waitForFunction(() => !window.__game.game.world.blast);
-      const { towers } = await state();
-      assert.ok(towers[2].gone && towers[3].gone && !towers[1].gone);
-      await page.tap('#spiral');
-      await page.tap('#reset');
-      assert.equal((await state()).blast, null);
-    }
-    if (type === 'ice' || type === 'dragon') {
-      await page.waitForTimeout(600);
-      const { width, height } = page.viewportSize();
-      await page.screenshot({ path: `screenshots/${type}-${width > height ? 'landscape' : 'portrait'}.png` });
-    }
+    assert.ok(await page.isVisible('#spiral'));
+    await page.tap('#reset');
+    await page.tap('#spiral');
+    await page.waitForFunction(() => window.__game.game.world.blast?.age > .5);
+    await shot(`breath-${type}`);
+    await page.waitForFunction(() => !window.__game.game.world.blast);
+    const { towers } = await state();
+    assert.ok(towers[2].gone && towers[3].gone && !towers[1].gone);
+    await page.tap('#spiral');
+    await page.tap('#reset');
+    assert.equal((await state()).blast, null);
+    await page.tap('#battle');
+    await page.tap('#reset');
+    assert.equal((await fight()).player.type, type);
+    await page.tap('#spiral');
+    await page.waitForFunction(() => window.__game.game.battle.blast?.age > .4);
+    await page.tap('#spiral');
+    assert.ok((await fight()).blast.age >= .4);
+    await shot(`fight-${type}`);
+    await page.waitForFunction(() => !window.__game.game.battle.blast);
+    assert.equal((await fight()).rival.hp, 7);
+    await page.tap('#free');
   }
 }
