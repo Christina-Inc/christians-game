@@ -18,6 +18,20 @@ export async function check(page) {
   for (const type of ['ice', 'dragon', 'space', 'robot', 'classic', 'lava']) {
     await page.tap('#change');
     assert.equal((await state()).type, type);
+    assert.equal(await page.isVisible('#spiral'), type === 'space');
+    if (type === 'space') {
+      await page.tap('#reset');
+      await page.tap('#spiral');
+      await page.waitForFunction(() => window.__game.game.world.blast?.age > .5);
+      const { width, height } = page.viewportSize();
+      await page.screenshot({ path: `screenshots/spiral-${width > height ? 'landscape' : 'portrait'}.png` });
+      await page.waitForFunction(() => !window.__game.game.world.blast);
+      const { towers } = await state();
+      assert.ok(towers[2].gone && towers[3].gone && !towers[1].gone);
+      await page.tap('#spiral');
+      await page.tap('#reset');
+      assert.equal((await state()).blast, null);
+    }
     if (type === 'ice' || type === 'dragon') {
       await page.waitForTimeout(600);
       const { width, height } = page.viewportSize();
