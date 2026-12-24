@@ -3,6 +3,7 @@ import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { drawBlast } from './blast.js';
 import { walking } from './walk.js';
+import { lift, updateThrow, drawThrow } from './throw.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -15,7 +16,7 @@ function rebuild() {
   walk.clear();
   Object.assign(world, {
     position: 510, facing: 1, stride: 0, step: 0, attack: 0, pointer: null,
-    held: null, flying: null, blast: null,
+    held: null, flying: null, impact: null, blast: null,
     towers: Array.from({length: 19}, (_, index) => ({index, position: 180 + index * 240}))
   });
   grab.textContent = '✋';
@@ -58,7 +59,7 @@ function fire() {
 function liftOrThrow() {
   if (world.flying) return;
   if (world.held) {
-    world.flying = {tower: world.held, start: world.position, direction: world.facing, progress: 0};
+    world.flying = {...world.held, direction: world.facing, windup: 0, progress: 0, released: false};
     world.held = null;
     grab.textContent = '✋';
     return;
@@ -74,7 +75,7 @@ function liftOrThrow() {
     return;
   }
   closest.gone = true;
-  world.held = closest;
+  world.held = lift(closest);
   grab.textContent = '💨';
 }
 
@@ -121,14 +122,7 @@ function update(seconds) {
     world.stride += seconds * 9;
     world.step -= seconds;
   } else world.stride = 0;
-  const flight = world.flying;
-  if (flight) {
-    flight.progress += seconds / .75;
-    if (flight.progress >= 1) {
-      smash(flight.start + flight.direction * 300, 175);
-      world.flying = null;
-    }
-  }
+  updateThrow(world, seconds, smash);
 }
 
 function towerAt(tower, horizontal, vertical, rotation = 0) {
@@ -149,15 +143,9 @@ function draw() {
       towerAt(tower, tower.position, 0);
     }
   }
-  const flight = world.flying;
-  if (flight) {
-    const progress = flight.progress;
-    towerAt(flight.tower, flight.start + flight.direction * 300 * progress,
-      -245 * (1 - progress) - 100 * Math.sin(Math.PI * progress), flight.direction * Math.PI * 2 * progress);
-  }
+  drawThrow(world);
   ctx.translate(world.position, 0);
   ctx.scale(world.facing, 1);
-  if (world.held) towerAt(world.held, 0, -245);
   drawMonster(ctx, world.type, world.time, world.stride, world.blast ? 1 : world.attack / .4);
   if (world.blast) drawBlast(ctx, world.blast);
 }
