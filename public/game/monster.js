@@ -1,10 +1,10 @@
 const palettes = {
   lava: ["#201933", "#484057", "#a99ab0", "#ff4714", "#ffda56"],
-  ice: ["#143570", "#308ace", "#c3faff", "#00edff", "#ffffff"],
+  ice: ["#23376a", "#91b5ee", "#edfaff", "#59eaff", "#ffffff"],
   space: ["#180d4a", "#51339d", "#ab95ff", "#ee45ff", "#9affff"],
   robot: ["#1c3047", "#637e99", "#eefaff", "#008eff", "#7affff"],
   classic: ["#113137", "#307459", "#9aca78", "#9ed63f", "#fff584"],
-  dragon: ["#390f32", "#992445", "#ff8973", "#ff8322", "#fff096"],
+  dragon: ["#1c1927", "#81552e", "#ffd679", "#ffb516", "#fffbc0"],
 };
 
 const paths = new Map();
@@ -92,11 +92,15 @@ export function drawMonster(ctx, type, time, stride, attack) {
   }
 
   const horn = gradient(-36, 5, "#fffbee", core, fire);
-  for (const [left, top, size] of [[-94,-109,0.5],[-77,-135,0.7],[-53,-153,0.9],[-25,-162,1],[3,-174,1.1],[22,-187,0.85]]) {
+  const plates = type === "dragon" ? [] : [[-94,-109,0.5],[-77,-135,0.7],[-53,-153,0.9],[-25,-162,1],[3,-174,1.1],[22,-187,0.85]];
+  for (const [left, top, size] of plates) {
     ctx.save();
     ctx.translate(left, top);
     ctx.scale(size, size);
-    paint("M-12 8 L-18-13-34-36 Q-2-32 14 2Z", horn, ink, 3);
+    if (type === "ice") {
+      paint("M-12 8 L-37-22-23-21-34-53-11-40-6-61 4-32 14-38 13 4Z", horn, shade, 2);
+      paint("M-6-58 L-10-9-31-49-14-7 4 5Z", "#67bafa", null);
+    } else paint("M-12 8 L-18-13-34-36 Q-2-32 14 2Z", horn, ink, 3);
     paint("M-31-34 L-8-11 0 7-12 6-17-13Z", shade + "99", null);
     ctx.restore();
   }
@@ -118,8 +122,48 @@ export function drawMonster(ctx, type, time, stride, attack) {
   ctx.translate(0, -bob);
   leg(-65, 1, false);
   leg(34, -1, false);
+  if (type === "dragon") {
+    const crown = gradient(-36, 0, core, edge, rock);
+    for (const [left, top, angle, phase] of [[53,-314,0.12,0],[102,-231,0.08,2],[81,-155,-0.19,4]]) {
+      ctx.save();
+      ctx.translate(left + attack * 12, top + bob + 5 * Math.sin(time * 3 + phase));
+      const neck = new Path2D();
+      neck.moveTo(28 - left, -141 - top);
+      neck.bezierCurveTo(100 - left, -166 - top, -67, -17, 0, 0);
+      for (const [color, width] of [[ink,34],[rock,29],[edge,22],[shade,16]]) {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.stroke(neck);
+      }
+      ctx.rotate(angle + 0.06 * Math.sin(time * 3 + phase) - attack * .18);
+      paint("M-7-4 L38-3 35 23 3 9Z", fire);
+      paint("M-7 0 Q12 14 40 18 L35 25 Q9 24-12 9Z", crown);
+      paint("M-13-8 Q-32-15-43-38 L-12-22-22-43 5-22 3-34 19-14Z", crown);
+      paint("M-20 0 L-34-18-10-14 0-23 21-16 24-11 42-9 47 1 39 6 12 0-7 10Z", gradient(-24,8), ink, 3);
+      paint("M0-15 L20-11 12-5 5-6Z", core);
+      paint("M15 1 L19 8 22 2 M30 4 L34 11 37 5 M22 16 L26 10 29 17", core, null);
+      ctx.scale(0.45 + attack * 1.6, 1);
+      crack("M41 11 L71 5 65 14 96 7 87 14 110 10 M71 5 L85-6 97-5");
+      ctx.restore();
+    }
+    ctx.restore();
+    return;
+  }
   ctx.translate(52 + attack * 3, -185 + bob);
   ctx.rotate(-0.16 * attack + breath * 0.022);
+  if (type === "ice") {
+    ctx.rotate(-0.52);
+    paint("M-40 17 L-30-33-13-47 3-43 13-47 30-38 54-34 65-24 62-13 16-9 0 28Z", gradient(-46,20), ink, 3);
+    paint("M-9-11 L59-14 45 24-7 15Z", shade);
+    paint("M4-12 l5 9 5-9 6 7 4-8 6 9 5-9 6 7 5-8 5 9 5-9", core, null);
+    paint("M-16 2 Q30 24 57 12 L51 27 Q21 39-22 24Z", gradient(9,33), ink, 3);
+    paint("M-6-30 L23-28 9-20 0-21Z M46-24 l10 2-7 4Z", shade);
+    paint("M3-27 L16-27 9-23Z", core, null);
+    paint("M-35-14 L-14-26-2-14-15 6-38 8-24-4Z", gradient(-26,8));
+    crack("M-29-13 L-17-10-10-16 M-17-10 L-19-2");
+    ctx.restore();
+    return;
+  }
   ctx.save();
   ctx.rotate(0.48 * attack);
   paint("M-8-7 L53 0 Q57 16 30 18 L4 22-13 10Z", gradient(0, 22));
