@@ -179,8 +179,10 @@ export function createBattle(types, towerAt, look) {
           if (reaches) hit(rival, 2, 'punch');
           else noise.miss();
         } else {
-          if (battle.guarding) rival.velocity = 260;
-          else if (reaches) hit(player, player.hp > 4 ? 3 : 2, 'punch');
+          if (battle.guarding && reaches) {
+            rival.velocity = 260;
+            noise.thump();
+          } else if (reaches) hit(player, player.hp > 4 ? 3 : 2, 'punch');
           else noise.miss();
           if (player.hp <= 4) battle.rest = 1.65;
           battle.guarding = false;

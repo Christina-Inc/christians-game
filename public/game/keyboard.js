@@ -52,7 +52,7 @@ function move(tray, [dx, dy]) {
   best?.focus();
 }
 
-export function keyboard() {
+export function keyboard(onWalkPress) {
   const creator = document.querySelector('#creator');
   const tray = document.querySelector('#tray');
   const controls = document.querySelector('#controls');
@@ -90,6 +90,7 @@ export function keyboard() {
       if (!held.includes(code)) held.push(code);
       const arrow = controls.querySelector(`[data-walk="${walkKeys[code]}"]`);
       arrow.classList.add('pressed');
+      onWalkPress();
       sfx.boop();
       return true;
     }

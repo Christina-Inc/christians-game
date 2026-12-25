@@ -18,7 +18,9 @@ const world = { type: 'space', color: 'space', spikes: 'blade', time: 0 };
 const battle = createBattle(types, towerAt, world);
 const studio = createStudio(world);
 const walk = walking(controls, world);
-const keys = keyboard();
+const keys = keyboard(() => {
+  if (battle.active) holdKeys();
+});
 
 function rebuild() {
   walk.clear();

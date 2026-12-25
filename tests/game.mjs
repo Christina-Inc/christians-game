@@ -1,4 +1,5 @@
 import { checkMusic } from './music.mjs';
+import { checkGuard } from './guard.mjs';
 import assert from 'node:assert/strict';
 import { checkWalking } from './walking.mjs';
 
@@ -51,18 +52,7 @@ export async function check(page, failures, deviceName) {
   const smash = await control('#smash');
   const grab = await control('#grab');
   const blast = await control('#spiral');
-  await reset();
-  await reset();
-  const startX = (await fight()).player.x;
-  await forward();
-  await page.waitForFunction(x => window.__game.game.battle.player.x > x, startX);
-  await page.waitForFunction(() => window.__game.game.battle.warning > 0);
-  await block();
-  assert.ok((await fight()).guarding);
-  assert.equal((await fight()).player.hp, 10);
-  await shot('guard');
-  await page.waitForFunction(() => !window.__game.game.battle.guarding);
-  assert.equal((await fight()).player.hp, 10);
+  await checkGuard(page, reset, forward, block, () => shot('guard'));
   await page.waitForFunction(() => window.__game.game.battle.player.hp === 7);
   await heard('ouch');
   await reset();
