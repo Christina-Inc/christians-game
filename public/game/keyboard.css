@@ -1,0 +1,31 @@
+/* Computer play: key hints and mouse niceties. Hidden on iPad (touch only)
+   unless a keyboard is actually used. */
+[data-key]::after, #keyhelp { display: none; }
+.row button { position: relative; }
+.row button[data-key]::after, #launch button[data-key]::after {
+  content: attr(data-key);
+  position: absolute; left: 50%; bottom: -.3em; transform: translateX(-50%);
+  padding: .15em .45em; border-radius: .45em; white-space: nowrap;
+  background: #fff; color: #1b2440; box-shadow: 0 2px 0 #0007;
+  font: 800 15px/1 system-ui; letter-spacing: 0; text-shadow: none;
+}
+#launch button { position: relative; }
+#keyhelp {
+  position: absolute; right: 4vw; top: max(4vmin, env(safe-area-inset-top)); margin: 0;
+  gap: 8px; color: #fff;
+}
+#keyhelp kbd {
+  padding: 6px 10px; border-radius: 8px; background: #fff; color: #1b2440;
+  box-shadow: 0 3px 0 #0007; font: 800 17px/1 system-ui;
+}
+.keys [data-key]::after { display: block; }
+.keys #keyhelp { display: flex; }
+@media (hover: hover) and (pointer: fine) {
+  [data-key]::after { display: block; }
+  #keyhelp { display: flex; }
+  button { cursor: pointer; }
+  .row button:hover, #tray button:hover { filter: brightness(1.18); }
+}
+/* A key press squishes its button just like a finger does. */
+.row button.pressed, #tray button.pressed { transform: scale(.91); }
+.row button:focus-visible, #tray button:focus-visible { outline: 5px solid #ffeb67; outline-offset: 3px; }

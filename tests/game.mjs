@@ -29,15 +29,22 @@ export async function check(page, failures, deviceName) {
   const { width, height } = page.viewportSize();
   const shot = name => page.screenshot({ path: `screenshots/${name}-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
   assert.ok(await page.isVisible('#spiral'));
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#smash'), '::after').display), 'none',
+    'no keyboard hints on iPad');
+  assert.ok(await page.isHidden('#keyhelp'));
   assert.equal((await fight()).player.color, 'classic');
   assert.equal((await fight()).player.spikes, 'crystal');
   assert.equal((await fight()).player.type, 'space');
   assert.equal((await fight()).rival.type, 'ice');
+  const sounds = () => page.evaluate(() => window.__game.game.noise.log.filter(entry => entry.played));
+  const heard = name => page.waitForFunction(name => window.__game.game.noise.log.some(entry => entry.name === name && entry.played), name);
   await page.tap('[data-walk="1"]');
   await page.waitForFunction(() => window.__game.game.battle.player.x > 230);
   await page.waitForFunction(() => window.__game.game.battle.warning > 0);
   await shot('warning');
+  await heard('growl');
   await page.waitForFunction(() => window.__game.game.battle.player.hp === 8);
+  await heard('ouch');
   await page.tap('#reset');
   assert.equal((await fight()).player.hp, 8);
   await page.tap('#grab');
@@ -48,10 +55,17 @@ export async function check(page, failures, deviceName) {
   await page.waitForFunction(() => window.__game.game.battle.held?.age > .55);
   assert.ok((await fight()).held.y < -61);
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 7);
+  const tossed = (await sounds()).map(entry => entry.name);
+  assert.ok(tossed.indexOf('throw') < tossed.lastIndexOf('crash'), `throw then crash: ${tossed}`);
   await page.tap('#spiral');
   await page.waitForFunction(() => window.__game.game.battle.blast?.age > .45);
   await shot('battle');
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 4);
+  await heard('boom');
+  const log = await sounds();
+  const breath = log.findLast(entry => entry.name === 'breath'), boom = log.findLast(entry => entry.name === 'boom');
+  assert.ok(Math.abs(boom.at - breath.at - 1000) < 120, `breath hits after ${boom.at - breath.at} ms`);
+  console.log(`  breath → boom ${Math.round(boom.at - breath.at)} ms (beam lands at 1000 ms)`);
   for (const hp of [2, 0]) {
     await page.waitForFunction(() => {
       const { player, rival, warning } = window.__game.game.battle;
@@ -69,6 +83,9 @@ export async function check(page, failures, deviceName) {
   assert.equal((await fight()).player.hp, 10);
   assert.equal((await fight()).rival.hp, 10);
   assert.ok(await page.isVisible('#spiral'));
+  await page.tap('#smash');
+  await heard('miss');
+  assert.equal((await fight()).rival.hp, 10);
   if (width > height) {
     const opponent = (await fight()).rival.type;
     await page.waitForFunction(() => window.__game.game.battle.result === 'loss', null, { timeout: 60000 });
@@ -85,12 +102,19 @@ export async function check(page, failures, deviceName) {
   }
   assert.equal((await fight()).result, 'win');
   assert.ok((await fight()).player.hp < 10);
+  const mashed = (await sounds()).filter(entry => entry.name === 'punch');
+  for (let index = 1; index < mashed.length; index++) assert.ok(mashed[index].at - mashed[index - 1].at >= 110, 'punch sounds never pile up');
   for (const action of ['spiral', 'grab']) {
     await page.tap('#again');
-    const button = await page.locator(`#${action}`).boundingBox();
-    for (let taps = 0; taps < 110 && !(await fight()).result; taps++) {
-      await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
-      await page.waitForTimeout(125);
+    for (const hp of [7, 4, 1, 0]) {
+      await page.waitForFunction(move => {
+        const battle = window.__game.game.battle;
+        return battle.result || (move === 'spiral' ? !battle.blast : !battle.flying && !battle.rebuild);
+      }, action);
+      assert.equal((await fight()).result, null, action);
+      await page.tap(`#${action}`);
+      if (action === 'grab') await page.tap('#grab');
+      await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     }
     assert.equal((await fight()).result, 'win', action);
     assert.ok((await fight()).player.hp < 10, `${action} should not prevent retaliation`);
@@ -105,9 +129,16 @@ export async function check(page, failures, deviceName) {
   await page.waitForFunction(() => window.__game.game.world.flying);
   await page.waitForFunction(() => !window.__game.game.world.flying);
   assert.ok((await state()).towers.filter(tower => tower.gone).length >= 2);
+  const landed = (await sounds()).map(entry => entry.name);
+  assert.ok(landed.lastIndexOf('throw') < landed.lastIndexOf('crash'), `free throw then crash: ${landed}`);
   await page.tap('#reset');
   assert.ok((await state()).towers.every(tower => !tower.gone));
+  // noise.log keeps only the last 60 sounds, so compare times, not lengths.
+  const before = (await sounds()).at(-1)?.at ?? 0;
   await page.tap('#smash');
+  await heard('crash');
+  assert.equal((await sounds()).at(-1).name, 'crash');
+  assert.ok((await sounds()).at(-1).at > before);
   assert.ok((await state()).towers.some(tower => tower.gone));
   const initial = await state();
   await page.tap('[data-walk="1"]');

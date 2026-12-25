@@ -4,9 +4,11 @@ import { drawCity, drawTower } from './city.js';
 import { advanceBlast, drawBlast } from './blast.js';
 import { createBattle } from './battle.js';
 import { createStudio } from './studio.js';
+import { noise } from './noise.js';
 import { walking } from './walk.js';
 import { lift, updateThrow, drawThrow, planted, brace } from './throw.js';
 import { setupMusic } from './soundtrack.js';
+import { keyboard } from './keyboard.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -16,6 +18,7 @@ const world = { type: 'space', color: 'space', spikes: 'blade', time: 0 };
 const battle = createBattle(types, towerAt, world);
 const studio = createStudio(world);
 const walk = walking(controls, world);
+const keys = keyboard();
 
 function rebuild() {
   walk.clear();
@@ -37,16 +40,18 @@ function view() {
   return { scale, width, height, camera, ground: height * .69 };
 }
 
-function smash(position, radius) {
+function smash(position, radius, miss = 'miss', hit = 'crash') {
   const { scale, camera, ground } = view();
+  let smashed = 0;
   for (const tower of world.towers) {
     if (!tower.gone && Math.abs(tower.position - position) <= radius) {
       tower.gone = true;
+      smashed++;
       burst((tower.position - camera) * scale, (ground - 65) * scale, {what:'💥', count: 7});
     }
   }
   shake(.18);
-  sfx.boop();
+  noise[smashed ? hit : miss]?.();
 }
 
 function fire() {
@@ -59,6 +64,7 @@ function fire() {
     if (!tower.gone && ahead > distance && ahead <= reach) distance = ahead;
   }
   world.blast = { age: 0, distance: distance > 180 ? distance : Math.max(155, reach - 45) };
+  noise.breath();
 }
 
 function liftOrThrow() {
@@ -88,7 +94,8 @@ function liftOrThrow() {
 function press(event) {
   const button = event.target.closest('button');
   if (!button) return;
-  sfx.boop();
+  const breathes = button === spiral && !(battle.active ? battle.blast || battle.result : world.blast);
+  if (!breathes) sfx.boop();
   if (button.classList.contains('mute')) return; // soundtrack.js handles it
   if (button.id === 'battle' || button.id === 'free') {
     walk.clear();
@@ -102,10 +109,10 @@ function press(event) {
     controls.hidden = true;
     return studio.open();
   }
+  if (button.dataset.walk) button.setPointerCapture(event.pointerId);
   if (battle.active) return battle.press(button, event.pointerId);
   if (button.dataset.walk) {
     world.blast = null;
-    button.setPointerCapture(event.pointerId);
     walk.steer(event.pointerId, button);
   } else if (button.id === 'reset') {
     rebuild();
@@ -119,19 +126,38 @@ function press(event) {
   }
 }
 
+// Held walk keys steer like a finger on an arrow (pointer 'keys'). Checked
+// every frame, so walking carries on across punches, mode switches and rematches.
+function holdKeys() {
+  const direction = keys.direction();
+  const scene = battle.active ? battle : world;
+  const heading = battle.active ? battle.direction : world.facing;
+  if (scene.pointer === 'keys') {
+    if (!direction) return battle.active ? battle.release('keys') : walk.release({pointerId: 'keys', type: 'pointerup'});
+    if (direction === heading) return;
+  } else if (!direction || scene.pointer !== null || battle.result) return; // a finger is steering
+  const arrow = controls.querySelector(`[data-walk="${direction}"]`);
+  if (battle.active) return battle.press(arrow, 'keys');
+  if (direction !== world.facing) world.blast = null;
+  walk.steer('keys', arrow);
+}
+
 function update(seconds) {
   if (controls.hidden) return;
+  holdKeys();
   if (battle.active) return battle.update(seconds);
   world.time += seconds;
   world.attack = Math.max(0, world.attack - seconds);
   const blast = world.blast;
-  advanceBlast(world, seconds, beam => smash(world.position + world.facing * beam.distance / 2, beam.distance / 2 + 1));
+  advanceBlast(world, seconds, beam => smash(world.position + world.facing * beam.distance / 2, beam.distance / 2 + 1, null, 'boom'));
   if (!blast && !planted(world) && (world.pointer !== null || world.step > 0)) {
     world.position = Math.min(4490, Math.max(190, world.position + world.facing * 220 * seconds));
     world.stride += seconds * 9;
     world.step -= seconds;
   } else world.stride = 0;
-  updateThrow(world, seconds, smash);
+  const released = world.flying?.released;
+  updateThrow(world, seconds, (position, radius) => smash(position, radius, 'thump'));
+  if (!released && world.flying?.released) noise.throw();
 }
 
 function towerAt(tower, horizontal, vertical, rotation = 0) {
@@ -174,7 +200,7 @@ launch.addEventListener('pointerup', event => {
   if (event.target.id === 'play') battle.start(world.type);
 });
 runGame({
-  world, battle, draw, update, startButton: launch,
+  world, battle, noise, draw, update, startButton: launch,
   start() {
     walk.listen();
     controls.addEventListener('pointerdown', press);
@@ -182,7 +208,7 @@ runGame({
       battle.release(event.pointerId);
       if (world.pointer === event.pointerId) world.pointer = null;
     });
-    window.addEventListener('blur', () => { world.pointer = null; battle.release(); });
+    window.addEventListener('blur', () => { keys.clear(); world.pointer = null; battle.release(); });
     on('tap', point => { burst(point.x, point.y, {count: 4}); sfx.boop(); });
   }
 });

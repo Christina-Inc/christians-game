@@ -10,12 +10,12 @@
 // re-exported here so a game imports from one place.
 
 import { ctx, screen } from "./screen.js";
-import { unlock } from "./sound.js";
+import { unlock, warmSounds } from "./sound.js";
 import { drawEffects, shakeOffset } from "./effects.js";
 
 export { ctx, screen } from "./screen.js";
 export { on, near } from "./input.js";
-export { unlock, tone, tune, sfx } from "./sound.js";
+export { unlock, tone, tune, sfx, play, loadSounds, warmSounds, effectsVolume } from "./sound.js";
 export { followMusic, setMuted, musicState } from "./music.js";
 export { drawSprite, drawText, preload } from "./sprites.js";
 export { burst, shake } from "./effects.js";
@@ -65,6 +65,7 @@ export function runGame(game) {
   requestAnimationFrame(frame);
   const start = () => {
     unlock();
+    warmSounds();
     window.__game.running = true;
     game.start?.();
   };

@@ -94,12 +94,13 @@ function sync() {
 }
 
 // After every tap (bubble phase on window, so the game's own handlers have
-// already changed scene). pointerup and touchend count as taps on iPad.
+// already changed scene). pointerup and touchend count as taps on iPad;
+// keydown covers keyboard play on a computer.
 function onTap() {
   unlock(); // also wakes the audio context after a call or app switch
   sync();
 }
-for (const type of ["pointerup", "touchend"]) window.addEventListener(type, onTap);
+for (const type of ["pointerup", "touchend", "keydown"]) window.addEventListener(type, onTap);
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) element.pause();

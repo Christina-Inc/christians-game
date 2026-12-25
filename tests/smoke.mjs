@@ -8,6 +8,7 @@
 import { chromium, devices } from "playwright";
 import { mkdir, access } from "node:fs/promises";
 import { serve } from "./serve.mjs";
+import { checkDesktop } from "./desktop.mjs";
 
 const port = 4174;
 const server = await serve(port);
@@ -45,8 +46,10 @@ async function play(deviceName, file) {
 }
 
 try {
+  if (process.env.ONLY_DESKTOP) { await checkDesktop(browser, port, shots); process.exit(0); }
   await play("iPad (gen 7) landscape", "ipad-landscape");
   await play("iPad (gen 7)", "ipad-portrait");
+  await checkDesktop(browser, port, shots).catch(error => failures.push(`desktop: ${error.stack}`));
 } finally {
   await browser.close();
   server.close();
