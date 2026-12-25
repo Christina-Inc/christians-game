@@ -1,7 +1,8 @@
 // Tiny static file server for ../public, so agents and tests can play the game
 // locally exactly as Vercel serves it. Usage: node serve.mjs [port] (default 4173).
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import { extname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -28,8 +29,20 @@ export function serve(port = 4173) {
       return;
     }
     try {
+      const type = types[extname(file)] ?? "application/octet-stream";
+      const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? "");
+      if (range) {
+        // Byte ranges: iPad Safari needs them to stream audio and video.
+        const { size } = await stat(file);
+        const start = range[1] ? Number(range[1]) : size - Number(range[2]);
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), size - 1) : size - 1;
+        res.writeHead(206, { "content-type": type, "content-range": `bytes ${start}-${end}/${size}`,
+          "content-length": end - start + 1, "accept-ranges": "bytes", "cache-control": "no-store" });
+        createReadStream(file, { start, end }).pipe(res);
+        return;
+      }
       const body = await readFile(file);
-      res.writeHead(200, { "content-type": types[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
+      res.writeHead(200, { "content-type": type, "accept-ranges": "bytes", "cache-control": "no-store" });
       res.end(body);
     } catch {
       res.writeHead(404).end("not found");

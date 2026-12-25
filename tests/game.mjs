@@ -1,3 +1,4 @@
+import { checkMusic } from './music.mjs';
 import assert from 'node:assert/strict';
 import { checkWalking } from './walking.mjs';
 
@@ -22,7 +23,7 @@ export async function beforePlay(page) {
   await page.screenshot({path: `screenshots/mixed-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css'});
 }
 
-export async function check(page) {
+export async function check(page, failures, deviceName) {
   const state = () => page.evaluate(() => window.__game.game.world);
   const fight = () => page.evaluate(() => window.__game.game.battle);
   const { width, height } = page.viewportSize();
@@ -54,7 +55,10 @@ export async function check(page) {
   await shot('battle');
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 4);
   for (const hp of [2, 0]) {
-    await page.waitForFunction(() => window.__game.game.battle.warning > 0);
+    await page.waitForFunction(() => {
+      const { player, rival, warning } = window.__game.game.battle;
+      return warning > 0 && !player.attack && rival.x - player.x < 340;
+    });
     await page.tap('#smash');
     await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     assert.equal((await fight()).rival.hp, hp);
@@ -83,6 +87,16 @@ export async function check(page) {
   }
   assert.equal((await fight()).result, 'win');
   assert.ok((await fight()).player.hp < 10);
+  for (const action of ['spiral', 'grab']) {
+    await page.tap('#again');
+    const button = await page.locator(`#${action}`).boundingBox();
+    for (let taps = 0; taps < 110 && !(await fight()).result; taps++) {
+      await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+      await page.waitForTimeout(125);
+    }
+    assert.equal((await fight()).result, 'win', action);
+    assert.ok((await fight()).player.hp < 10, `${action} should not prevent retaliation`);
+  }
   await page.tap('#free');
   assert.equal((await fight()).active, false);
   assert.equal((await state()).type, 'space');
@@ -131,4 +145,5 @@ export async function check(page) {
     assert.equal((await fight()).rival.hp, 7);
     await page.tap('#free');
   }
+  await checkMusic(page, deviceName);
 }
