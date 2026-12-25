@@ -35,29 +35,40 @@ export async function check(page, failures, deviceName) {
   assert.equal((await fight()).rival.type, 'ice');
   await page.waitForFunction(() => window.__game.game.battle.warning > 0);
   await shot('warning');
-  await page.tap('#reset');
-  await page.tap('#reset');
+  const control = async selector => {
+    const box = await page.locator(selector).boundingBox();
+    return () => page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  };
+  const reset = await control('#reset');
+  const forward = await control('[data-walk="1"]');
+  const block = await control('[data-walk="-1"]');
+  const smash = await control('#smash');
+  const grab = await control('#grab');
+  const blast = await control('#spiral');
+  await reset();
+  await reset();
   const startX = (await fight()).player.x;
-  await page.tap('[data-walk="1"]');
+  await forward();
   await page.waitForFunction(x => window.__game.game.battle.player.x > x, startX);
-  await page.waitForFunction(() => window.__game.game.battle.warning > 1);
-  await page.tap('[data-walk="-1"]');
+  await page.waitForFunction(() => window.__game.game.battle.warning > 0);
+  await block();
   assert.ok((await fight()).guarding);
+  assert.equal((await fight()).player.hp, 10);
   await shot('guard');
   await page.waitForFunction(() => !window.__game.game.battle.guarding);
   assert.equal((await fight()).player.hp, 10);
   await page.waitForFunction(() => window.__game.game.battle.player.hp === 7);
-  await page.tap('#reset');
+  await reset();
   assert.equal((await fight()).player.hp, 7);
-  await page.tap('#grab');
+  await grab();
   assert.ok((await fight()).held);
-  await page.tap('#grab');
+  await grab();
   assert.ok((await fight()).held.queued);
   assert.equal((await fight()).rival.hp, 10);
   await page.waitForFunction(() => window.__game.game.battle.held?.age > .55);
   assert.ok((await fight()).held.y < -61);
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 7);
-  await page.tap('#spiral');
+  await blast();
   await page.waitForFunction(() => window.__game.game.battle.blast?.age > .45);
   await shot('battle');
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 4);
@@ -67,8 +78,8 @@ export async function check(page, failures, deviceName) {
       return warning > 0 && !player.attack && rival.x - player.x < 340 &&
         window.__game.game.battle.time - window.__game.game.battle.lastPunch >= 1;
     });
-    await page.tap('[data-walk="-1"]');
-    await page.tap('#smash');
+    await block();
+    await smash();
     await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     assert.equal((await fight()).rival.hp, hp);
   }
@@ -89,9 +100,8 @@ export async function check(page, failures, deviceName) {
     assert.equal((await fight()).player.hp, 10);
     assert.equal((await fight()).rival.type, opponent);
   }
-  const punch = await page.locator('#smash').boundingBox();
   for (let taps = 0; taps < 90 && !(await fight()).result; taps++) {
-    await page.touchscreen.tap(punch.x + punch.width / 2, punch.y + punch.height / 2);
+    await smash();
     await page.waitForTimeout(100);
   }
   assert.equal((await fight()).result, 'win');
@@ -104,8 +114,10 @@ export async function check(page, failures, deviceName) {
         return battle.result || (move === 'spiral' ? !battle.blast : !battle.flying && !battle.rebuild);
       }, action);
       assert.equal((await fight()).result, null, action);
-      await page.tap(`#${action}`);
-      if (action === 'grab') await page.tap('#grab');
+      if (action === 'grab') {
+        await grab();
+        await grab();
+      } else await blast();
       await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     }
     assert.equal((await fight()).result, 'win', action);
