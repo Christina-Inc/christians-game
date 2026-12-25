@@ -1,3 +1,4 @@
+import { checkMusic } from './music.mjs';
 import assert from 'node:assert/strict';
 import { checkWalking } from './walking.mjs';
 
@@ -22,7 +23,7 @@ export async function beforePlay(page) {
   await page.screenshot({path: `screenshots/mixed-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css'});
 }
 
-export async function check(page) {
+export async function check(page, failures, deviceName) {
   const state = () => page.evaluate(() => window.__game.game.world);
   const fight = () => page.evaluate(() => window.__game.game.battle);
   const { width, height } = page.viewportSize();
@@ -63,7 +64,10 @@ export async function check(page) {
   assert.ok(Math.abs(boom.at - breath.at - 1000) < 120, `breath hits after ${boom.at - breath.at} ms`);
   console.log(`  breath → boom ${Math.round(boom.at - breath.at)} ms (beam lands at 1000 ms)`);
   for (const hp of [2, 0]) {
-    await page.waitForFunction(() => window.__game.game.battle.warning > 0);
+    await page.waitForFunction(() => {
+      const { player, rival, warning } = window.__game.game.battle;
+      return warning > 0 && !player.attack && rival.x - player.x < 340;
+    });
     await page.tap('#smash');
     await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     assert.equal((await fight()).rival.hp, hp);
@@ -97,6 +101,16 @@ export async function check(page) {
   assert.ok((await fight()).player.hp < 10);
   const mashed = (await sounds()).filter(entry => entry.name === 'punch');
   for (let index = 1; index < mashed.length; index++) assert.ok(mashed[index].at - mashed[index - 1].at >= 110, 'punch sounds never pile up');
+  for (const action of ['spiral', 'grab']) {
+    await page.tap('#again');
+    const button = await page.locator(`#${action}`).boundingBox();
+    for (let taps = 0; taps < 110 && !(await fight()).result; taps++) {
+      await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
+      await page.waitForTimeout(125);
+    }
+    assert.equal((await fight()).result, 'win', action);
+    assert.ok((await fight()).player.hp < 10, `${action} should not prevent retaliation`);
+  }
   await page.tap('#free');
   assert.equal((await fight()).active, false);
   assert.equal((await state()).type, 'space');
@@ -151,4 +165,5 @@ export async function check(page) {
     assert.equal((await fight()).rival.hp, 7);
     await page.tap('#free');
   }
+  await checkMusic(page, deviceName);
 }

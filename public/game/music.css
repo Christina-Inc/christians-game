@@ -1,0 +1,7 @@
+/* 🔊/🔇 battle music mute, in the top row. */
+#mute {
+  background: linear-gradient(#5a4a9c, #241a4d);
+  font-size: max(38px, 5vmin);
+  letter-spacing: 0;
+}
+#mute[hidden] { display: none; }
