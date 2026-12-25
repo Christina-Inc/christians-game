@@ -37,7 +37,11 @@ export async function check(page, failures, deviceName) {
   await page.waitForFunction(() => window.__game.game.battle.player.x > 230);
   await page.waitForFunction(() => window.__game.game.battle.warning > 0);
   await shot('warning');
+  await page.tap('#reset');
+  await page.tap('#reset');
+  await page.waitForFunction(() => window.__game.game.battle.warning > 1);
   await page.tap('[data-walk="-1"]');
+  assert.ok((await fight()).guarding);
   await shot('guard');
   await page.waitForFunction(() => !window.__game.game.battle.guarding);
   assert.equal((await fight()).player.hp, 10);
