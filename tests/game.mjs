@@ -1,6 +1,7 @@
 import { checkMusic } from './music.mjs';
 import assert from 'node:assert/strict';
 import { checkWalking } from './walking.mjs';
+import { checkPause } from './pause.mjs';
 
 export async function beforePlay(page) {
   const { width, height } = page.viewportSize();
@@ -141,8 +142,10 @@ export async function check(page, failures, deviceName) {
     assert.equal((await fight()).result, 'win', action);
     assert.ok((await fight()).player.hp < 10, `${action} should not prevent retaliation`);
   }
+  await checkPause(page, shot);
   await page.tap('#free');
   assert.equal((await fight()).active, false);
+  assert.ok(await page.isHidden('#pause'), 'no pause in Free Play');
   assert.equal((await state()).type, 'space');
   await checkWalking(page, state);
   // Free Play, tower out of reach: two quick taps walk over, lift on contact, then throw.
