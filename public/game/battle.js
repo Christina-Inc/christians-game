@@ -52,7 +52,7 @@ export function createBattle(types, towerAt, look) {
     Object.assign(player, { color: look.color, spikes: look.spikes });
     rival = fighter(type === opponent ? types[(types.indexOf(type) + 1) % types.length] : opponent, 670);
     Object.assign(battle, { player, rival, time: 0, pointer: null, step: 0, result: null,
-      warning: 0, rest: .65, held: null, flying: null, blast: null, rebuild: 0, follow: 0, debris: null, reaching: false, freeze: 0, speed: 0, towerX: 370 });
+      warning: 0, rest: .65, held: null, flying: null, blast: null, rebuild: 0, follow: 0, debris: null, reaching: false, queued: false, freeze: 0, speed: 0, towerX: 370, grabGap: null });
     grab.textContent = '✋';
     health.querySelector('strong').textContent = `YOU · ${names[type]}`;
     health.querySelector('div:last-child strong').textContent = names[rival.type];
@@ -87,6 +87,14 @@ export function createBattle(types, towerAt, look) {
     again.hidden = false;
   }
 
+  function lift() {
+    battle.reaching = false;
+    battle.grabGap = battle.towerX - player.x;
+    battle.held = pickup({ position: battle.towerX, index: 0 });
+    battle.held.queued = battle.queued;
+    battle.queued = false;
+  }
+
   function press(button, pointer) {
     const next = type => types[(types.indexOf(type) + 1) % types.length];
     if (button === again) return start(player.type, battle.result === 'loss' ? rival.type : next(rival.type));
@@ -107,9 +115,11 @@ export function createBattle(types, towerAt, look) {
       noise.breath();
     } else if (button === grab && !battle.flying && !battle.rebuild) {
       if (battle.held) battle.held.queued = true;
+      // A second tap while walking over to the tower throws it as soon as it is lifted.
+      else if (battle.reaching) battle.queued = true;
       // The tower is only lifted once the hands can touch it: walk over first if it is too far.
       else if (battle.towerX - player.x > reach || battle.towerX - player.x < 40) battle.reaching = true;
-      else battle.held = pickup({ position: battle.towerX, index: 0 });
+      else lift();
       grab.textContent = battle.held && !battle.held.queued ? '💨' : '✋';
     } else if (button.id === 'smash' && !player.attack) {
       if (battle.held) {
@@ -146,13 +156,13 @@ export function createBattle(types, towerAt, look) {
     if (battle.reaching) {
       const gap = battle.towerX - player.x - 140;
       const forward = Math.min(rival.x - 235, player.x + Math.sign(gap) * Math.min(Math.abs(gap), 330 * dt));
-      if (battle.pointer !== null || battle.held) battle.reaching = false;
-      // Hands touch it (or the rival is in the way): lift.
-      else if (Math.abs(gap) < 20 || forward === player.x) {
-        battle.reaching = false;
-        battle.held = pickup({ position: battle.towerX, index: 0 });
-        grab.textContent = '💨';
-      } else {
+      if (battle.pointer !== null || battle.held) battle.reaching = battle.queued = false;
+      // Hands touch it: lift (and throw right away if a second tap is waiting).
+      else if (Math.abs(gap) < 20 || (forward === player.x && battle.towerX - player.x <= reach)) {
+        lift();
+        grab.textContent = battle.held.queued ? '✋' : '💨';
+      } else if (forward === player.x) battle.reaching = battle.queued = false;
+      else {
         player.x = Math.max(190, forward);
         player.stride = battle.time * 12 * Math.sign(gap);
       }
@@ -160,7 +170,9 @@ export function createBattle(types, towerAt, look) {
     battle.speed = (player.x - before) / Math.max(dt, .001);
     battle.rebuild = Math.max(0, battle.rebuild - dt);
     // A new tower pops up right in front of you after each throw.
-    if (battle.flying) battle.towerX = Math.min(rival.x - 60, player.x + 140);
+    if (battle.flying) battle.towerX = Math.min(rival.x - 80, player.x + 140);
+    // The rival's body shoves a standing tower back, so it always stays where your hands can reach it.
+    else if (!battle.held) battle.towerX = Math.min(battle.towerX, rival.x - 80);
     advanceFlight(battle, dt, rival, (x, item) => {
       battle.rebuild = .65;
       battle.freeze = .07;

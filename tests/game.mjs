@@ -47,12 +47,16 @@ export async function check(page, failures, deviceName) {
   await heard('ouch');
   await page.tap('#reset');
   assert.equal((await fight()).player.hp, 8);
+  // Tower out of reach: two quick taps. The first walks over, the second must not be dropped:
+  // the tower is lifted only once the hands touch it, then thrown straight away.
+  await page.evaluate(() => { const battle = window.__game.game.battle; battle.player.x = 230; battle.rival.x = 670; battle.towerX = 530; battle.rest = 1.5; battle.warning = 0; });
   await page.tap('#grab');
-  // Too far to touch: the monster walks over first, then lifts with its hands on the tower.
+  assert.ok((await fight()).reaching && !(await fight()).held, 'too far: walk over, no lift yet');
+  await page.tap('#grab');
+  assert.ok((await fight()).queued || (await fight()).held?.queued, 'second tap is kept while walking over');
   await page.waitForFunction(() => window.__game.game.battle.held);
-  assert.ok(Math.abs((await fight()).held.tower.position - (await fight()).player.x) <= 170);
-  await page.tap('#grab');
-  assert.ok((await fight()).held.queued);
+  assert.ok((await fight()).held.queued, 'kept tap becomes the throw');
+  assert.ok((await fight()).grabGap <= 170 && (await fight()).grabGap >= 40, `lifted with hands on it: ${(await fight()).grabGap}`);
   assert.equal((await fight()).rival.hp, 10);
   await page.waitForFunction(() => window.__game.game.battle.held?.age > .55);
   assert.ok((await fight()).held.y < -61);
@@ -125,6 +129,22 @@ export async function check(page, failures, deviceName) {
   assert.equal((await fight()).active, false);
   assert.equal((await state()).type, 'space');
   await checkWalking(page, state);
+  // Free Play, tower out of reach: two quick taps walk over, lift on contact, then throw.
+  await page.evaluate(() => {
+    const world = window.__game.game.world;
+    world.towers.forEach(tower => { tower.gone = Math.abs(tower.position - world.position - world.facing * 290) > 5 && tower.index !== 9; });
+    const target = world.towers.find(tower => !tower.gone && tower.index !== 9) || world.towers[8];
+    Object.assign(target, { gone: false, position: world.position + world.facing * 300 });
+    Object.assign(world.towers[9], { gone: false, position: world.position + world.facing * 650 });
+  });
+  await page.tap('#grab');
+  assert.ok((await state()).reaching && !(await state()).held, 'free play: walk over first');
+  await page.tap('#grab');
+  await page.waitForFunction(() => window.__game.game.world.flying);
+  assert.ok((await state()).grabGap <= 175, `free play: lifted with hands on it: ${(await state()).grabGap}`);
+  await page.waitForFunction(() => window.__game.game.world.impact);
+  assert.ok((await state()).impact.hit && (await state()).towers[9].gone, 'thrown tower hit the tower it touched');
+  await page.tap('#reset');
   await page.tap('#grab');
   assert.ok((await state()).held);
   await page.tap('#grab');
@@ -135,11 +155,12 @@ export async function check(page, failures, deviceName) {
   assert.ok(landed.lastIndexOf('throw') < landed.lastIndexOf('crash'), `free throw then crash: ${landed}`);
   await page.tap('#reset');
   assert.ok((await state()).towers.every(tower => !tower.gone));
-  const before = (await sounds()).length;
+  // The sound log keeps only the newest 60 entries, so compare times rather than its length.
+  const before = await page.evaluate(() => performance.now());
   await page.tap('#smash');
   await heard('crash');
   assert.equal((await sounds()).at(-1).name, 'crash');
-  assert.ok((await sounds()).length > before);
+  assert.ok((await sounds()).at(-1).at > before);
   assert.ok((await state()).towers.some(tower => tower.gone));
   const initial = await state();
   await page.tap('[data-walk="1"]');
