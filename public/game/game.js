@@ -6,7 +6,7 @@ import { createBattle } from './battle.js';
 import { createStudio } from './studio.js';
 import { noise } from './noise.js';
 import { walking } from './walk.js';
-import { lift, updateThrow, drawThrow, planted, brace } from './throw.js';
+import { lift, updateThrow, drawThrow, planted, brace, reach, advancePieces } from './throw.js';
 import { setupBattleMusic } from './battle-music.js';
 import { keyboard } from './keyboard.js';
 
@@ -26,7 +26,7 @@ function rebuild() {
   walk.clear();
   Object.assign(world, {
     position: 510, facing: 1, stride: 0, step: 0, attack: 0, pointer: null,
-    held: null, flying: null, impact: null, blast: null,
+    held: null, flying: null, impact: null, blast: null, reaching: null, queued: false, grabGap: null, pieces: [], velocity: 0, freeze: 0,
     towers: Array.from({length: 19}, (_, index) => ({index, position: 180 + index * 240}))
   });
   grab.textContent = '✋';
@@ -71,26 +71,46 @@ function fire() {
 
 function liftOrThrow() {
   if (world.flying) return;
-  if (world.held) {
-    world.flying = {...world.held, direction: world.facing, windup: 0, progress: 0, released: false};
-    world.held = null;
-    grab.textContent = '✋';
-    return;
-  }
-  const distance = tower => Math.abs(tower.position - world.position);
-  const nearby = world.towers.filter(tower => !tower.gone && distance(tower) < 265);
-  nearby.sort((first, second) => distance(first) - distance(second));
-  const closest = nearby.find(tower => (tower.position - world.position) * world.facing > 0) || nearby[0];
+  if (world.held) return throwHeld();
+  // A second tap while walking over to a tower throws it as soon as it is lifted.
+  if (world.reaching) { world.queued = true; return; }
+  // Only towers the hands can really touch get lifted. Farther ones: the monster walks over to them;
+  // ones behind: it turns around first. Forgiving, but nothing slides through the body.
+  const ahead = tower => (tower.position - world.position) * world.facing;
+  const standing = world.towers.filter(tower => !tower.gone);
+  let closest = standing.filter(tower => ahead(tower) > -30 && ahead(tower) < reach + 360).sort((a, b) => ahead(a) - ahead(b))[0];
   if (!closest) {
-    const remaining = world.towers.filter(tower => !tower.gone).sort((first, second) => distance(first) - distance(second))[0];
+    closest = standing.filter(tower => ahead(tower) <= -30 && ahead(tower) > -reach - 360).sort((a, b) => ahead(b) - ahead(a))[0];
+    if (closest) world.facing = -world.facing;
+  }
+  if (!closest) {
+    const remaining = standing.sort((first, second) => Math.abs(first.position - world.position) - Math.abs(second.position - world.position))[0];
     const hint = controls.querySelector(remaining ? `[data-walk="${Math.sign(remaining.position - world.position)}"]` : '#reset');
     const box = hint.getBoundingClientRect();
     burst(box.x + box.width / 2, box.y + box.height / 2, {count: 10, speed: 2});
     return;
   }
+  if (ahead(closest) > reach) {
+    world.reaching = closest;
+    return;
+  }
+  grabTower(closest);
+}
+
+function throwHeld() {
+  world.flying = {...world.held, direction: world.facing, windup: 0, progress: 0, released: false};
+  world.held = null;
+  grab.textContent = '✋';
+}
+
+function grabTower(closest) {
+  world.reaching = null;
+  world.grabGap = (closest.position - world.position) * world.facing;
   closest.gone = true;
   world.held = lift(closest, world.facing);
   grab.textContent = '💨';
+  if (world.queued) throwHeld();
+  world.queued = false;
 }
 
 function press(event) {
@@ -124,7 +144,7 @@ function press(event) {
   } else {
     world.attack = .4;
     if (button === grab) liftOrThrow();
-    else smash(world.position, 240);
+    else smash(world.position + world.facing * 105, 145);
   }
 }
 
@@ -149,6 +169,19 @@ function update(seconds) {
   holdKeys();
   if (battle.active) return battle.update(seconds);
   world.time += seconds;
+  if (world.freeze > 0) { world.freeze -= seconds; return; }
+  const before = world.position;
+  advancePieces(world, seconds);
+  if (world.reaching) {
+    const target = world.reaching;
+    const gap = (target.position - world.position) * world.facing;
+    if (target.gone || world.pointer !== null || world.held || world.flying) world.reaching = null, world.queued = false;
+    else if (gap <= reach - 25) grabTower(target);
+    else {
+      world.position = Math.min(4490, Math.max(190, world.position + world.facing * Math.min(gap - reach + 25, 330 * seconds)));
+      world.stride += seconds * 12;
+    }
+  }
   world.attack = Math.max(0, world.attack - seconds);
   const blast = world.blast;
   advanceBlast(world, seconds, beam => smash(world.position + world.facing * beam.distance / 2, beam.distance / 2 + 1, null, 'boom'));
@@ -156,7 +189,8 @@ function update(seconds) {
     world.position = Math.min(4490, Math.max(190, world.position + world.facing * 220 * seconds));
     world.stride += seconds * 9;
     world.step -= seconds;
-  } else world.stride = 0;
+  } else if (!world.reaching) world.stride = 0;
+  world.velocity = (world.position - before) / Math.max(seconds, .001);
   const released = world.flying?.released;
   updateThrow(world, seconds, (position, radius) => smash(position, radius, 'thump'));
   if (!released && world.flying?.released) noise.throw();

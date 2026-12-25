@@ -16,14 +16,18 @@ export function pickup(tower) {
   return { tower, half, x: tower.position, y: -half, angle: 0, age: 0, wind: 0, queued: false };
 }
 
-export function advanceGrip(scene, dt, position, facing, opponent) {
+// Hands reach a tower this far in front of the middle of the body.
+export const reach = 170;
+
+// `velocity` is how fast the monster is really moving; it rides along into the throw.
+export function advanceGrip(scene, dt, position, facing, opponent, velocity = 0) {
   const item = scene.held;
   if (!item) return;
   item.age += dt;
-  const lift = ease((item.age - .33) / .53);
+  const lift = ease((item.age - .2) / .35);
   if (item.queued && lift === 1) item.wind += dt;
-  const pull = ease(item.wind / .34);
-  const drive = Math.max(0, (item.wind - .34) / .2);
+  const pull = ease(item.wind / .14);
+  const drive = Math.max(0, (item.wind - .14) / .1);
   const push = Math.min(1, drive ** 2);
   const pitch = facing * (.36 + .74 * pull - .8 * push);
   const carry = 116 - 51 * pull + 79 * push;
@@ -34,7 +38,7 @@ export function advanceGrip(scene, dt, position, facing, opponent) {
   item.angle += Math.max(-10 * dt, Math.min(10 * dt, pitch * lift - item.angle));
   if (push < 1 || Math.abs(desired - item.x) > 1) return;
   const range = opponent ? Math.max(75, opponent.x - position - 200) : 245;
-  item.vx = facing * Math.max(340, range * 1.65);
+  item.vx = facing * Math.max(340, range * 1.65) + velocity;
   item.vy = opponent ? -Math.min(195, range * .7) : -210;
   item.spin = -facing * 5.8;
   scene.flying = item;
@@ -52,7 +56,7 @@ function overlaps(item, x, y, width, depth) {
     Math.abs(dy * cosine - dx * sine) <= item.half + depth * horizontal + width * vertical;
 }
 
-export function advanceFlight(scene, dt, opponent, impact) {
+export function advanceFlight(scene, dt, opponent, impact, miss) {
   scene.follow = Math.max(0, scene.follow - dt);
   if (scene.debris && (scene.debris.age += dt) > .55) scene.debris = null;
   const item = scene.flying;
@@ -67,19 +71,20 @@ export function advanceFlight(scene, dt, opponent, impact) {
     const contact = opponent ? overlaps(item, opponent.x - 6, -115, 57, 77) :
       scene.towers.find(tower => !tower.gone && overlaps(item, tower.position, -height(tower) / 2, 41, height(tower) / 2));
     if (!contact && !overlaps(item, item.x, 60, 150, 60)) continue;
-    scene.debris = { ...item, age: 0 };
+    scene.debris = { ...item, age: 0, miss: !contact && !!opponent };
     scene.flying = null;
-    if (contact || !opponent) impact(contact?.position ?? item.x);
+    if (contact || !opponent) impact(contact?.position ?? item.x, item);
+    else miss?.(item);
     return;
   }
 }
 
 export function pose(scene, position, facing, strike = 0, recoil = 0, brace = 0) {
   const item = scene?.held;
-  const reach = item ? ease(item.age / .33) : 0;
-  const bend = item ? reach * (1 - ease((item.age - .36) / .46)) : 0;
-  const pull = item ? ease(item.wind / .34) : 0;
-  const push = item ? ease((item.wind - .34) / .2) : 0;
+  const reach = item ? ease(item.age / .2) : 0;
+  const bend = item ? reach * (1 - ease((item.age - .22) / .3)) : 0;
+  const pull = item ? ease(item.wind / .14) : 0;
+  const push = item ? ease((item.wind - .14) / .1) : 0;
   const follow = ease((scene?.follow || 0) / .38);
   const lean = bend * .37 - pull * .18 + push * .42 + follow * .24 + strike * .34 - recoil * .32 - brace * .14;
   const squash = 1 - bend * .23 - pull * .07 + push * .07 - recoil * .09 - brace * .06;
@@ -144,6 +149,24 @@ export function drawLoad(scene) {
   ctx.beginPath();
   ctx.ellipse(item.x, 0, 49, 7, 0, 0, Math.PI * 2);
   ctx.fill();
+  if (age && age < .4) {
+    // A miss puffs dust where it hits the street; a hit flashes a star where it touched.
+    ctx.save();
+    ctx.globalAlpha = 1 - age / .4;
+    ctx.translate(item.x, item.miss ? -10 : item.y);
+    ctx.fillStyle = item.miss ? '#b9b3d0' : '#fff5a2';
+    ctx.beginPath();
+    if (item.miss) {
+      for (let puff = -3; puff <= 3; puff++) ctx.arc(puff * (18 + 90 * age), -4 * (3 - Math.abs(puff)) * age * 10, 16 + 40 * age, 0, Math.PI * 2);
+    } else {
+      for (let point = 0; point < 16; point++) {
+        const radius = (point % 2 ? 22 : 70) * (.6 + age * 2.5);
+        ctx.lineTo(Math.cos(point * Math.PI / 8) * radius, Math.sin(point * Math.PI / 8) * radius);
+      }
+    }
+    ctx.fill();
+    ctx.restore();
+  }
   ctx.translate(item.x, item.y);
   ctx.rotate(item.angle);
   ctx.translate(0, item.half);
