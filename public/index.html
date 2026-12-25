@@ -16,39 +16,41 @@
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="game/battle.css">
   <link rel="stylesheet" href="game/music.css">
+  <link rel="stylesheet" href="game/keyboard.css">
 </head>
 <body>
   <canvas id="game" aria-label="Christian's game"></canvas>
   <section id="creator" aria-label="Make a monster">
     <h1>MY <span>MONSTER</span></h1>
+    <p id="keyhelp" aria-hidden="true"><kbd>← ↑ → ↓</kbd> <kbd>Enter</kbd></p>
     <div id="tray">
       <div id="forms" role="group" aria-label="Monster"></div>
       <div id="colors" role="group" aria-label="Color"></div>
       <div id="spikes" role="group" aria-label="Spikes"></div>
-      <div id="launch"><button id="play">⚔️ Battle</button><button id="explore">🏙️ Free Play</button></div>
+      <div id="launch"><button id="play" data-key="B">⚔️ Battle</button><button id="explore" data-key="P">🏙️ Free Play</button></div>
     </div>
   </section>
   <div id="controls" hidden>
     <div class="row top">
-      <button id="change" aria-label="Edit monster"><canvas width="240" height="240"></canvas>✎</button>
+      <button id="change" data-key="Esc" aria-label="Edit monster"><canvas width="240" height="240"></canvas>✎</button>
       <div class="modes">
-        <button id="free" aria-pressed="true">🏙️ Free Play</button>
-        <button id="battle" aria-pressed="false">⚔️ Battle</button>
+        <button id="free" data-key="P" aria-pressed="true">🏙️ Free Play</button>
+        <button id="battle" data-key="B" aria-pressed="false">⚔️ Battle</button>
       </div>
-      <button id="mute" aria-label="Mute music" aria-pressed="false" hidden>🔊</button>
-      <button id="reset" aria-label="Rebuild city">↻</button>
+      <button id="mute" data-key="M" aria-label="Mute music" aria-pressed="false" hidden>🔊</button>
+      <button id="reset" data-key="R" aria-label="Rebuild city">↻</button>
     </div>
     <div id="health" hidden>
       <div><strong></strong><meter min="0" max="10" aria-label="Your health"></meter></div>
       <div><strong></strong><meter min="0" max="10" aria-label="Opponent health"></meter></div>
     </div>
     <div class="row bottom">
-      <button id="again" hidden></button>
-      <button data-walk="-1" aria-label="Walk left">◀︎</button>
-      <button data-walk="1" aria-label="Walk right">▶︎</button>
-      <button id="spiral" aria-label="Atomic breath">⚡</button>
-      <button id="grab" aria-label="Lift or throw">✋</button>
-      <button id="smash" aria-label="Smash">👊</button>
+      <button id="again" data-key="Enter" hidden></button>
+      <button data-walk="-1" data-key="← A" aria-label="Walk left">◀︎</button>
+      <button data-walk="1" data-key="D →" aria-label="Walk right">▶︎</button>
+      <button id="spiral" data-key="F" aria-label="Atomic breath">⚡</button>
+      <button id="grab" data-key="E" aria-label="Lift or throw">✋</button>
+      <button id="smash" data-key="Space" aria-label="Smash">👊</button>
     </div>
   </div>
   <script type="module" src="game/game.js"></script>

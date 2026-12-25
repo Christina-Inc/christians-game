@@ -99,7 +99,6 @@ export function createBattle(types, towerAt, look) {
     if (confirmReset) cancelReset();
     if (battle.result) return;
     if (button.dataset.walk) {
-      button.setPointerCapture(pointer);
       battle.pointer = pointer;
       battle.direction = Number(button.dataset.walk);
       battle.step = .2;

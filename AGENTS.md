@@ -7,7 +7,7 @@ Every agent working here reads this file: Claude reads it through `CLAUDE.md`, a
 - **He decides what kind of game this is and how it looks.** His aunt types what he says. Take his ideas literally and make them fun. Don't steer him toward a genre, theme or art style he didn't ask for. If he hasn't decided something yet, leave it open rather than inventing it.
 
 ## House rules
-1. **Touch only.** No keyboard, no hover, no right-click. Every touch target is at least 88 CSS px; bigger is better.
+1. **Touch first.** Everything must work by touch alone, with no hover or right-click. Every touch target is at least 88 CSS px; bigger is better. On a computer, keys and the mouse press the same on-screen buttons (`game/keyboard.js`); key hints only show with a mouse or after a key press, never on the iPad.
 2. **Losing is OK; being too hard is not.** Keep speeds slow, tap areas generous and retries quick (restart the current level, not the whole game). Losing looks and sounds silly, never scary or mean. If a change makes the game harder, say so in the PR.
 3. **Little text.** He can't read yet. Use pictures, sounds, motion and progress bars. Short words and numbers are OK.
 4. **Instant feedback.** Every tap makes a sound and a visual effect.
