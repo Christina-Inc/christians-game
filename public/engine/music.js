@@ -78,7 +78,11 @@ function fadeOut() {
   if (fader && audio) fader.gain.setTargetAtTime(0, audio.currentTime, FADE / 4);
   setTimeout(() => {
     fading = false;
-    load(pick());
+    const want = pick() || null;
+    if (want === track) {
+      // The scene came back during the fade: carry on where it was.
+      if (fader && audio) fader.gain.setTargetAtTime(1, audio.currentTime, FADE / 4);
+    } else load(want);
     play();
   }, FADE * 1000);
 }

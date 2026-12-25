@@ -96,6 +96,15 @@ export async function checkMusic(page, deviceName) {
   }, null, { timeout: 8000 });
   assert.equal((await state(tab)).starts, before.starts);
 
+  // Leaving and coming straight back during the fade keeps the passage going.
+  const steady = await state(tab);
+  await tap(tab, '#free');
+  await tap(tab, '#battle');
+  await tab.waitForTimeout(900);
+  s = await state(tab);
+  assert.ok(s.track.endsWith('battle.wav') && s.playing);
+  assert.equal(s.switches, steady.switches, 'quick there-and-back did not reload');
+
   // Scene changes fade to the next passage, on the same single element.
   await tap(tab, '#free');
   await playing(tab, 'free-play.wav');
