@@ -2,6 +2,7 @@ import { ctx, screen, burst, shake, drawText, playMusic, stopMusic } from '../en
 import { drawMonster } from './monster.js';
 import { advanceBlast, drawBlast } from './blast.js';
 import { drawCity } from './city.js';
+import { noise } from './noise.js';
 import { advanceFlight, advanceGrip, drawArm, drawLoad, ease, pickup, pose } from './motion.js';
 
 const names = { space: 'Purple', ice: 'Ice', dragon: 'Dragon', robot: 'Robot', classic: 'Classic', lava: 'Lava' };
@@ -76,9 +77,10 @@ export function createBattle(types, towerAt, look) {
     if (battle.pointer === pointer) battle.pointer = null;
   }
 
-  function hit(target, damage) {
+  function hit(target, damage, how) {
+    noise[how === 'punch' && target === player ? 'ouch' : how]();
     if (target === rival) {
-      const punch = damage === 2;
+      const punch = how === 'punch';
       if (punch && battle.time - battle.lastPunch < 1) damage = 1;
       battle.lastPunch = punch ? battle.time : -Infinity;
     }
@@ -113,12 +115,12 @@ export function createBattle(types, towerAt, look) {
     if (battle.result) return;
     if (button.dataset.walk) {
       if (button === back && (battle.warning || rival.attack > .32)) battle.guarding = true;
-      button.setPointerCapture(pointer);
       battle.pointer = pointer;
       battle.direction = Number(button.dataset.walk);
       battle.step = .2;
     } else if (button === spiral && !battle.blast) {
       battle.blast = { age: 0 };
+      noise.breath();
     } else if (button === grab && !battle.flying && !battle.rebuild) {
       if (battle.held) battle.held.queued = true;
       else battle.held = pickup({ position: 450, index: 0 });
@@ -132,6 +134,13 @@ export function createBattle(types, towerAt, look) {
   }
 
   function update(dt) {
+    const { warning, flying } = battle;
+    advance(dt);
+    if (!warning && battle.warning && !battle.result) noise.growl();
+    if (!flying && battle.flying) noise.throw();
+  }
+
+  function advance(dt) {
     battle.time += dt;
     for (const monster of [player, rival]) {
       monster.x = Math.max(190, Math.min(710, monster.x + monster.velocity * dt));
@@ -147,10 +156,12 @@ export function createBattle(types, towerAt, look) {
       battle.step -= dt;
     }
     battle.rebuild = Math.max(0, battle.rebuild - dt);
+    const thrown = battle.flying;
     advanceFlight(battle, dt, rival, () => {
       battle.rebuild = .65;
-      hit(rival, 3);
+      hit(rival, 3, 'crash');
     });
+    if (thrown && !battle.flying && !battle.rebuild) noise.thump();
     if (!battle.result) advanceGrip(battle, dt, player.x, 1, rival);
     for (const attacker of [player, rival]) {
       if (!attacker.attack || battle.result) continue;
@@ -165,10 +176,12 @@ export function createBattle(types, towerAt, look) {
       if (previous > .32 && attacker.attack <= .32) {
         const reaches = rival.x - player.x <= 244;
         if (attacker === player) {
-          if (reaches) hit(rival, 2);
+          if (reaches) hit(rival, 2, 'punch');
+          else noise.miss();
         } else {
           if (battle.guarding) rival.velocity = 260;
-          else if (reaches) hit(player, player.hp > 4 ? 3 : 2);
+          else if (reaches) hit(player, player.hp > 4 ? 3 : 2, 'punch');
+          else noise.miss();
           if (player.hp <= 4) battle.rest = 1.65;
           battle.guarding = false;
           offerGuard(false);
@@ -176,7 +189,7 @@ export function createBattle(types, towerAt, look) {
       }
     }
     if (battle.result) return;
-    advanceBlast(battle, dt, () => hit(rival, 3));
+    advanceBlast(battle, dt, () => hit(rival, 3, 'boom'));
     if (battle.result) return;
     battle.rest -= dt;
     if (battle.rest > 0) return;
