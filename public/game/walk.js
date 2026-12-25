@@ -45,5 +45,5 @@ export function walking(controls, world) {
     document.addEventListener('visibilitychange', clear);
   }
 
-  return { steer, clear, listen };
+  return { steer, release, clear, listen };
 }

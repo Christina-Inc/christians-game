@@ -7,6 +7,7 @@ import { createStudio } from './studio.js';
 import { walking } from './walk.js';
 import { lift, updateThrow, drawThrow, planted, brace } from './throw.js';
 import { setupBattleMusic } from './battle-music.js';
+import { keyboard } from './keyboard.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -16,6 +17,7 @@ const world = { type: 'space', color: 'space', spikes: 'blade', time: 0 };
 const battle = createBattle(types, towerAt, world);
 const studio = createStudio(world);
 const walk = walking(controls, world);
+const keys = keyboard();
 
 function rebuild() {
   walk.clear();
@@ -102,10 +104,10 @@ function press(event) {
     controls.hidden = true;
     return studio.open();
   }
+  if (button.dataset.walk) button.setPointerCapture(event.pointerId);
   if (battle.active) return battle.press(button, event.pointerId);
   if (button.dataset.walk) {
     world.blast = null;
-    button.setPointerCapture(event.pointerId);
     walk.steer(event.pointerId, button);
   } else if (button.id === 'reset') {
     rebuild();
@@ -119,8 +121,25 @@ function press(event) {
   }
 }
 
+// Held walk keys steer like a finger on an arrow (pointer 'keys'). Checked
+// every frame, so walking carries on across punches, mode switches and rematches.
+function holdKeys() {
+  const direction = keys.direction();
+  const scene = battle.active ? battle : world;
+  const heading = battle.active ? battle.direction : world.facing;
+  if (scene.pointer === 'keys') {
+    if (!direction) return battle.active ? battle.release('keys') : walk.release({pointerId: 'keys', type: 'pointerup'});
+    if (direction === heading) return;
+  } else if (!direction || scene.pointer !== null || battle.result) return; // a finger is steering
+  const arrow = controls.querySelector(`[data-walk="${direction}"]`);
+  if (battle.active) return battle.press(arrow, 'keys');
+  if (direction !== world.facing) world.blast = null;
+  walk.steer('keys', arrow);
+}
+
 function update(seconds) {
   if (controls.hidden) return;
+  holdKeys();
   if (battle.active) return battle.update(seconds);
   world.time += seconds;
   world.attack = Math.max(0, world.attack - seconds);
@@ -182,7 +201,7 @@ runGame({
       battle.release(event.pointerId);
       if (world.pointer === event.pointerId) world.pointer = null;
     });
-    window.addEventListener('blur', () => { world.pointer = null; battle.release(); });
+    window.addEventListener('blur', () => { keys.clear(); world.pointer = null; battle.release(); });
     on('tap', point => { burst(point.x, point.y, {count: 4}); sfx.boop(); });
   }
 });

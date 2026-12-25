@@ -29,6 +29,9 @@ export async function check(page, failures, deviceName) {
   const { width, height } = page.viewportSize();
   const shot = name => page.screenshot({ path: `screenshots/${name}-${width > height ? 'landscape' : 'portrait'}.png`, scale: 'css' });
   assert.ok(await page.isVisible('#spiral'));
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#smash'), '::after').display), 'none',
+    'no keyboard hints on iPad');
+  assert.ok(await page.isHidden('#keyhelp'));
   assert.equal((await fight()).player.color, 'classic');
   assert.equal((await fight()).player.spikes, 'crystal');
   assert.equal((await fight()).player.type, 'space');
