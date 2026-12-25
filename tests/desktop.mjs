@@ -48,7 +48,8 @@ export async function checkDesktop(browser, port, shots) {
   await key.up('ArrowLeft');
   const hp = (await fight()).rival.hp;
   await key.press('KeyE');
-  assert.ok((await fight()).held);
+  // Too far to touch: the monster walks over to the tower first, then lifts it.
+  await until(() => window.__game.game.battle.held);
   await key.press('KeyE');
   assert.ok((await fight()).held.queued);
   await until(hp => window.__game.game.battle.rival.hp <= hp - 3, hp);
