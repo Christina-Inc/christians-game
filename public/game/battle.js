@@ -1,7 +1,8 @@
-import { ctx, screen, burst, shake, drawText, tone, playMusic, stopMusic } from '../engine/engine.js';
+import { ctx, screen, burst, shake, drawText, playMusic, stopMusic } from '../engine/engine.js';
 import { drawMonster } from './monster.js';
 import { advanceBlast, drawBlast } from './blast.js';
 import { drawCity } from './city.js';
+import { noise } from './noise.js';
 import { advanceFlight, advanceGrip, drawArm, drawLoad, ease, pickup, pose, reach } from './motion.js';
 
 const names = { space: 'Purple', ice: 'Ice', dragon: 'Dragon', robot: 'Robot', classic: 'Classic', lava: 'Lava' };
@@ -69,7 +70,8 @@ export function createBattle(types, towerAt, look) {
     if (battle.pointer === pointer) battle.pointer = null;
   }
 
-  function hit(target, damage) {
+  function hit(target, damage, how) {
+    noise[how === 'punch' && target === player ? 'ouch' : how]();
     target.hp = Math.max(0, target.hp - damage);
     target.hurt = .55;
     target.velocity = target === player ? -260 : 260;
@@ -97,12 +99,12 @@ export function createBattle(types, towerAt, look) {
     if (confirmReset) cancelReset();
     if (battle.result) return;
     if (button.dataset.walk) {
-      button.setPointerCapture(pointer);
       battle.pointer = pointer;
       battle.direction = Number(button.dataset.walk);
       battle.step = .2;
     } else if (button === spiral && !battle.blast) {
       battle.blast = { age: 0 };
+      noise.breath();
     } else if (button === grab && !battle.flying && !battle.rebuild) {
       if (battle.held) battle.held.queued = true;
       // The tower is only lifted once the hands can touch it: walk over first if it is too far.
@@ -118,6 +120,13 @@ export function createBattle(types, towerAt, look) {
   }
 
   function update(dt) {
+    const { warning, flying } = battle;
+    advance(dt);
+    if (!warning && battle.warning && !battle.result) noise.growl();
+    if (!flying && battle.flying) noise.throw();
+  }
+
+  function advance(dt) {
     battle.time += dt;
     if (battle.freeze > 0) { battle.freeze -= dt; return; }
     const before = player.x;
@@ -155,15 +164,13 @@ export function createBattle(types, towerAt, look) {
     advanceFlight(battle, dt, rival, (x, item) => {
       battle.rebuild = .65;
       battle.freeze = .07;
-      hit(rival, 3);
+      hit(rival, 3, 'crash');
       // Faster throws knock the rival back harder.
       rival.velocity = 120 + Math.abs(item.vx) * .45;
-      tone(140, 0, .22, { type: 'square', slideTo: 60, volume: .12 });
     }, () => {
       battle.rebuild = .65;
       shake(.08);
-      tone(95, 0, .3, { type: 'sine', slideTo: 42, volume: .25 });
-      tone(220, .05, .18, { type: 'triangle', slideTo: 110, volume: .06 });
+      noise.thump();
     });
     if (!battle.result) advanceGrip(battle, dt, player.x, 1, rival, battle.speed);
     for (const attacker of [player, rival]) {
@@ -176,12 +183,13 @@ export function createBattle(types, towerAt, look) {
         attacker.x += attacker === player ? step : -step;
         attacker.stride = battle.time * 12;
       }
-      if (previous > .32 && attacker.attack <= .32 && rival.x - player.x <= 244) {
-        hit(attacker === player ? rival : player, 2);
+      if (previous > .32 && attacker.attack <= .32) {
+        if (rival.x - player.x <= 244) hit(attacker === player ? rival : player, 2, 'punch');
+        else noise.miss();
       }
     }
     if (battle.result) return;
-    advanceBlast(battle, dt, () => hit(rival, 3));
+    advanceBlast(battle, dt, () => hit(rival, 3, 'boom'));
     if (battle.result) return;
     battle.rest -= dt;
     if (battle.rest > 0) return;

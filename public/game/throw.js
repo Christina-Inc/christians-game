@@ -1,4 +1,4 @@
-import { ctx, tone } from '../engine/engine.js';
+import { ctx } from '../engine/engine.js';
 import { drawTower } from './city.js';
 
 const gravity = 1050;
@@ -114,12 +114,10 @@ export function updateThrow(world, seconds, smash) {
       world.impact = {x: (item.x + target.position) / 2, y: item.y, age: 0, hit: true};
       world.freeze = .07;
       smash(target.position, 1);
-      tone(140, 0, .22, {type: 'square', slideTo: 60, volume: .12});
     } else {
       // Miss: it thumps into the street and crumbles in a dust cloud.
       world.impact = {x: item.x, y: -5, age: 0, hit: false};
-      tone(95, 0, .3, {type: 'sine', slideTo: 42, volume: .25});
-      tone(220, .05, .18, {type: 'triangle', slideTo: 110, volume: .06});
+      smash(item.x, -1);
     }
     return;
   }
