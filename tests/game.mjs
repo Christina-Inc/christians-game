@@ -40,7 +40,9 @@ export async function check(page) {
   await page.tap('#reset');
   assert.equal((await fight()).player.hp, 8);
   await page.tap('#grab');
-  assert.ok((await fight()).held);
+  // Too far to touch: the monster walks over first, then lifts with its hands on the tower.
+  await page.waitForFunction(() => window.__game.game.battle.held);
+  assert.ok(Math.abs((await fight()).held.tower.position - (await fight()).player.x) <= 170);
   await page.tap('#grab');
   assert.ok((await fight()).held.queued);
   assert.equal((await fight()).rival.hp, 10);
