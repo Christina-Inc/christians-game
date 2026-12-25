@@ -21,7 +21,7 @@ const studio = createStudio(world);
 const walk = walking(controls, world);
 const keys = keyboard();
 // Pausing lets go of held walk fingers and keys, so nobody keeps walking after the break.
-const pause = createPause(battle, () => { keys.clear(); battle.release(); });
+const pause = createPause(battle, () => { keys.clear(); battle.release(); battle.step = 0; });
 
 function rebuild() {
   walk.clear();
