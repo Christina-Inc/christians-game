@@ -133,11 +133,11 @@ export async function check(page, failures, deviceName) {
   assert.ok(landed.lastIndexOf('throw') < landed.lastIndexOf('crash'), `free throw then crash: ${landed}`);
   await page.tap('#reset');
   assert.ok((await state()).towers.every(tower => !tower.gone));
-  const before = (await sounds()).length;
+  const before = await page.evaluate(() => performance.now());
   await page.tap('#smash');
-  await heard('crash');
+  // The log keeps only recent sounds, so look for a crash newer than the tap.
+  await page.waitForFunction(since => window.__game.game.noise.log.some(entry => entry.name === 'crash' && entry.played && entry.at > since), before);
   assert.equal((await sounds()).at(-1).name, 'crash');
-  assert.ok((await sounds()).length > before);
   assert.ok((await state()).towers.some(tower => tower.gone));
   const initial = await state();
   await page.tap('[data-walk="1"]');
