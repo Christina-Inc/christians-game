@@ -54,12 +54,19 @@ export async function check(page, failures, deviceName) {
   assert.ok((await fight()).reaching && !(await fight()).held, 'too far: walk over, no lift yet');
   await page.tap('#grab');
   assert.ok((await fight()).queued || (await fight()).held?.queued, 'second tap is kept while walking over');
-  await page.waitForFunction(() => window.__game.game.battle.held);
-  assert.ok((await fight()).held.queued, 'kept tap becomes the throw');
+  const picked = await (await page.waitForFunction(() => {
+    const held = window.__game.game.battle.held;
+    return held && { queued: held.queued };
+  })).jsonValue();
+  assert.ok(picked.queued, 'kept tap becomes the throw');
   assert.ok((await fight()).grabGap <= 170 && (await fight()).grabGap >= 40, `lifted with hands on it: ${(await fight()).grabGap}`);
   assert.equal((await fight()).rival.hp, 10);
-  await page.waitForFunction(() => window.__game.game.battle.held?.age > .55);
-  assert.ok((await fight()).held.y < -61);
+  // Read the height in the same frame: the quicker throw can leave the hands before a second query.
+  const lifted = await (await page.waitForFunction(() => {
+    const held = window.__game.game.battle.held;
+    return held?.age > .55 && { y: held.y };
+  })).jsonValue();
+  assert.ok(lifted.y < -61);
   await page.waitForFunction(() => window.__game.game.battle.rival.hp === 7);
   const tossed = (await sounds()).map(entry => entry.name);
   assert.ok(tossed.indexOf('throw') < tossed.lastIndexOf('crash'), `throw then crash: ${tossed}`);
