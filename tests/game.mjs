@@ -87,10 +87,15 @@ export async function check(page, failures, deviceName) {
   assert.ok((await fight()).player.hp < 10);
   for (const action of ['spiral', 'grab']) {
     await page.tap('#again');
-    const button = await page.locator(`#${action}`).boundingBox();
-    for (let taps = 0; taps < 110 && !(await fight()).result; taps++) {
-      await page.touchscreen.tap(button.x + button.width / 2, button.y + button.height / 2);
-      await page.waitForTimeout(125);
+    for (const hp of [7, 4, 1, 0]) {
+      await page.waitForFunction(move => {
+        const battle = window.__game.game.battle;
+        return battle.result || (move === 'spiral' ? !battle.blast : !battle.flying && !battle.rebuild);
+      }, action);
+      assert.equal((await fight()).result, null, action);
+      await page.tap(`#${action}`);
+      if (action === 'grab') await page.tap('#grab');
+      await page.waitForFunction(expected => window.__game.game.battle.rival.hp === expected, hp);
     }
     assert.equal((await fight()).result, 'win', action);
     assert.ok((await fight()).player.hp < 10, `${action} should not prevent retaliation`);
