@@ -36,6 +36,16 @@ export function effectsVolume(level) {
   return effectsLevel;
 }
 
+let effectListener = null;
+
+/**
+ * Engine-internal: calls `fn(seconds)` whenever a recorded clip starts, so
+ * music.js can dip under it. Synth tones (taps) don't count.
+ */
+export function onEffect(fn) {
+  effectListener = fn;
+}
+
 const clips = new Map();
 const voices = [];
 const MAX_VOICES = 4;
@@ -97,6 +107,7 @@ export function play(name, { volume = 1, rate = 1, gap = 0.12 } = {}) {
   voices.push(voice);
   source.onended = () => voices.splice(voices.indexOf(voice), 1);
   source.start(now);
+  effectListener?.(clip.buffer.duration / rate);
   return true;
 }
 

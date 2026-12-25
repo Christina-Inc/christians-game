@@ -18,6 +18,12 @@ export const TRACKS = {
   battle: 'music/battle.wav',
 };
 
+// Battle music sits lower so punches, crashes, breath and the rival's growl
+// stay on top (Christian: the music drowned out the battle sounds). The
+// creator and Free Play keep the default 0.35. Music also dips under every
+// recorded effect in the engine.
+export const VOLUMES = { [TRACKS.battle]: 0.2 };
+
 /** Plays TRACKS[scene()] and wires the mute buttons. */
 export function setupMusic(scene) {
   const buttons = document.querySelectorAll('.mute');
@@ -36,5 +42,5 @@ export function setupMusic(scene) {
     });
   }
   show();
-  followMusic(() => TRACKS[scene()]);
+  followMusic(() => TRACKS[scene()], VOLUMES);
 }

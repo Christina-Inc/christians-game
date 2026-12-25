@@ -20,12 +20,14 @@ async function fresh(page, deviceName) {
   tab.on('request', request => { if (request.url().includes('/music/')) tab.songRequests += 1; });
   await tab.goto(page.url());
   await tab.waitForSelector('#forms canvas');
+  // waitForFunction does not await async predicates, so give them a sync accessor.
+  await tab.evaluate(async () => { window.__music = (await import('/engine/engine.js')).musicState; });
   return { context, tab };
 }
 
 const state = tab => tab.evaluate(async () => (await import('/engine/engine.js')).musicState());
-const playing = (tab, file) => tab.waitForFunction(async file => {
-  const s = (await import('/engine/engine.js')).musicState();
+const playing = (tab, file) => tab.waitForFunction(file => {
+  const s = window.__music();
   return s.track?.endsWith(file) && s.playing && s.time > 0.3;
 }, file, { timeout: 10000 });
 const tap = async (tab, selector) => { await tab.tap(selector); await tab.waitForTimeout(150); };
@@ -71,8 +73,19 @@ export async function checkMusic(page, deviceName) {
   assert.equal(s.muted, true, 'mute carries into the game');
   assert.equal(await tab.textContent('#mute'), '🔇');
   await tap(tab, '#mute');
-  assert.equal((await state(tab)).volume, 0.35);
+  assert.equal((await state(tab)).volume, 0.2, 'battle music sits under the effects');
   await tab.screenshot({ path: `screenshots/music-battle-${layout}.png`, scale: 'css' });
+
+  // Music dips under every recorded effect and comes back after it. The rival
+  // is paused (a finished battle stops its moves) so only these clips play.
+  await tab.evaluate(() => { window.__game.game.battle.result = 'win'; });
+  for (const name of ['growl', 'punch', 'crash', 'breath']) {
+    await tab.waitForFunction(name => window.__game.game.noise[name]() || null, name, { timeout: 3000 });
+    await tab.waitForFunction(() => window.__music().duck < .45);
+    await tab.waitForFunction(() => window.__music().duck > .95, null, { timeout: 4000 });
+  }
+  assert.equal((await state(tab)).playing, true, 'ducking never stops the music');
+  await tab.evaluate(() => { window.__game.game.battle.result = null; });
 
   // Rematches never restart the battle passage.
   const before = await state(tab);
@@ -90,8 +103,8 @@ export async function checkMusic(page, deviceName) {
 
   // Loop: 1 s before the end wraps to the start without a new start.
   await tab.evaluate(() => { const [t] = window.__players; t.currentTime = t.duration - 1; });
-  await tab.waitForFunction(async () => {
-    const m = (await import('/engine/engine.js')).musicState();
+  await tab.waitForFunction(() => {
+    const m = window.__music();
     return m.playing && m.time < 2 && m.track.endsWith('battle.wav');
   }, null, { timeout: 8000 });
   assert.equal((await state(tab)).starts, before.starts);
@@ -115,6 +128,7 @@ export async function checkMusic(page, deviceName) {
   // Scene changes fade to the next passage, on the same single element.
   await tap(tab, '#free');
   await playing(tab, 'free-play.wav');
+  assert.equal((await state(tab)).volume, 0.35, 'Free Play keeps its level');
   await tap(tab, '#battle');
   await playing(tab, 'battle.wav');
   await tap(tab, '#free');

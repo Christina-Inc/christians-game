@@ -40,6 +40,8 @@ export async function checkWalking(page, state) {
   await page.waitForFunction(() => window.__game.game.world.held?.lift === 1);
   await touch('touchMove', {...left, id: right.id});
   await moving(-1);
+  // Turning swings the tower over the head, then it settles in front again.
+  await page.waitForFunction(() => window.__game.game.world.held.side === -1);
   const carrying = await state();
   assert.equal(carrying.held.x, carrying.position - 116);
   const {width, height} = page.viewportSize();
@@ -48,11 +50,11 @@ export async function checkWalking(page, state) {
   await touch('touchStart', grab);
   assert.equal((await state()).flying.tower.index, held.tower.index);
   await moving(-1);
-  await page.waitForFunction(() => window.__game.game.world.flying?.released);
-  const {flying} = await state();
-  assert.ok(flying.target < flying.start);
   await page.waitForFunction(() => window.__game.game.world.impact);
-  assert.equal((await state()).impact.x, flying.target);
+  const {lastThrow, impact} = await state();
+  // Thrown left while walking left: the walk adds to the throw.
+  assert.ok(lastThrow.vx < -420);
+  assert.ok(impact.x < lastThrow.x);
   await touch('touchEnd');
   await session.detach();
   await page.tap('#reset');

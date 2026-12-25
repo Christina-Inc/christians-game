@@ -13,9 +13,13 @@
 // Music pauses while the page is hidden. Volume uses the shared Web Audio
 // context, because iPad Safari ignores element.volume.
 
-import { audioContext, unlock } from "./sound.js";
+import { audioContext, onEffect, unlock } from "./sound.js";
 
-const VOLUME = 0.35; // under the sfx, which are short and loud
+const VOLUME = 0.35; // default track level; followMusic() can set one per track
+// While a recorded effect plays the music dips a further 8 dB (DUCK), so even
+// the quiet rival growl stays clear, then comes back once the effect ends.
+const DUCK = 0.4;
+const DUCK_RELEASE = 0.25; // seconds
 const FADE = 0.6; // seconds to fade out the old track when the scene changes
 const MUTE_KEY = "music-muted";
 
@@ -25,11 +29,14 @@ element.preload = "none";
 element.setAttribute("playsinline", "");
 
 let pick = () => null;
+let levels = {}; // track URL -> volume
 let track = null; // URL loaded in the element
 let fading = false;
 let unlocked = false; // a tap has let the element play
 let fader = null; // gain for scene fades
 let master = null; // gain for volume and mute
+let duck = null; // gain that dips under sound effects
+let duckUntil = 0;
 let starts = 0; // times playback began (for tests)
 let switches = 0; // times the track changed (for tests)
 let muted = localStorage.getItem(MUTE_KEY) === "1";
@@ -40,16 +47,29 @@ function route() {
   const audio = audioContext();
   if (master || !audio) return;
   fader = audio.createGain();
+  duck = audio.createGain();
   master = audio.createGain();
-  audio.createMediaElementSource(element).connect(fader).connect(master).connect(audio.destination);
+  audio.createMediaElementSource(element).connect(fader).connect(duck).connect(master).connect(audio.destination);
   applyVolume();
 }
 
 function applyVolume() {
-  if (master) master.gain.value = muted ? 0 : VOLUME;
-  else element.volume = muted ? 0 : VOLUME;
+  const level = muted ? 0 : levels[track] ?? VOLUME;
+  if (master) master.gain.value = level;
+  else element.volume = level;
   element.muted = muted;
 }
+
+// Dip under each recorded effect, then come back up once the last one ends.
+onEffect((seconds) => {
+  const audio = audioContext();
+  if (!duck || !audio) return;
+  const now = audio.currentTime;
+  duckUntil = Math.max(duckUntil, now + seconds);
+  duck.gain.cancelScheduledValues(now);
+  duck.gain.setTargetAtTime(DUCK, now, 0.015);
+  duck.gain.setTargetAtTime(1, duckUntil, DUCK_RELEASE / 3);
+});
 
 function load(src) {
   track = src;
@@ -63,6 +83,7 @@ function load(src) {
     fader.gain.cancelScheduledValues(0);
     fader.gain.value = 1;
   }
+  applyVolume();
 }
 
 function play() {
@@ -111,9 +132,13 @@ document.addEventListener("visibilitychange", () => {
   else sync();
 });
 
-/** Plays whatever track `choose()` returns, following it as it changes. */
-export function followMusic(choose) {
+/**
+ * Plays whatever track `choose()` returns, following it as it changes.
+ * `volumes` optionally sets a level per track URL (default 0.35).
+ */
+export function followMusic(choose, volumes = {}) {
   pick = choose;
+  levels = volumes;
   const frame = () => {
     if (unlocked) sync();
     requestAnimationFrame(frame);
@@ -136,6 +161,7 @@ export function musicState() {
     loop: element.loop,
     muted,
     volume: Math.round((master ? master.gain.value : element.volume) * 100) / 100,
+    duck: duck ? Math.round(duck.gain.value * 100) / 100 : 1,
     time: element.currentTime,
     duration: element.duration || 0,
     starts,
