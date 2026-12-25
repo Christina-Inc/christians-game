@@ -33,12 +33,13 @@ export async function check(page, failures, deviceName) {
   assert.equal((await fight()).player.spikes, 'crystal');
   assert.equal((await fight()).player.type, 'space');
   assert.equal((await fight()).rival.type, 'ice');
-  await page.tap('[data-walk="1"]');
-  await page.waitForFunction(() => window.__game.game.battle.player.x > 230);
   await page.waitForFunction(() => window.__game.game.battle.warning > 0);
   await shot('warning');
   await page.tap('#reset');
   await page.tap('#reset');
+  const startX = (await fight()).player.x;
+  await page.tap('[data-walk="1"]');
+  await page.waitForFunction(x => window.__game.game.battle.player.x > x, startX);
   await page.waitForFunction(() => window.__game.game.battle.warning > 1);
   await page.tap('[data-walk="-1"]');
   assert.ok((await fight()).guarding);
