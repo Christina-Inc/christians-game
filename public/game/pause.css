@@ -36,3 +36,12 @@
   background: #fff; color: #1b2440; box-shadow: 0 2px 0 #0007;
   font: 800 17px/1 system-ui; letter-spacing: 0;
 }
+/* Portrait: ⏸ fills up the top row, so the mode buttons get slimmer and may
+   wrap their words instead of pushing buttons off the edge (small iPads, other fonts). */
+@media (orientation: portrait) {
+  .top:has(#pause:not([hidden])) { gap: 1.2vmin; }
+  .top:has(#pause:not([hidden])) .modes { flex: 0 1 auto; min-width: 0; }
+  .top:has(#pause:not([hidden])) .modes button {
+    flex: 0 1 auto; min-width: 88px; padding-inline: 1.2vmin; font-size: max(17px, 2.5vmin); line-height: 1.1;
+  }
+}
