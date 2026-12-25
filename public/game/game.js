@@ -4,6 +4,7 @@ import { drawCity, drawTower } from './city.js';
 import { advanceBlast, drawBlast } from './blast.js';
 import { createBattle } from './battle.js';
 import { createStudio } from './studio.js';
+import { noise } from './noise.js';
 import { walking } from './walk.js';
 import { lift, updateThrow, drawThrow, planted, brace } from './throw.js';
 
@@ -36,16 +37,18 @@ function view() {
   return { scale, width, height, camera, ground: height * .69 };
 }
 
-function smash(position, radius) {
+function smash(position, radius, miss = 'miss', hit = 'crash') {
   const { scale, camera, ground } = view();
+  let smashed = 0;
   for (const tower of world.towers) {
     if (!tower.gone && Math.abs(tower.position - position) <= radius) {
       tower.gone = true;
+      smashed++;
       burst((tower.position - camera) * scale, (ground - 65) * scale, {what:'💥', count: 7});
     }
   }
   shake(.18);
-  sfx.boop();
+  noise[smashed ? hit : miss]?.();
 }
 
 function fire() {
@@ -58,6 +61,7 @@ function fire() {
     if (!tower.gone && ahead > distance && ahead <= reach) distance = ahead;
   }
   world.blast = { age: 0, distance: distance > 180 ? distance : Math.max(155, reach - 45) };
+  noise.breath();
 }
 
 function liftOrThrow() {
@@ -87,7 +91,8 @@ function liftOrThrow() {
 function press(event) {
   const button = event.target.closest('button');
   if (!button) return;
-  sfx.boop();
+  const breathes = button === spiral && !(battle.active ? battle.blast || battle.result : world.blast);
+  if (!breathes) sfx.boop();
   if (button.id === 'battle' || button.id === 'free') {
     walk.clear();
     if (button.id === 'battle' && !battle.active) battle.start(world.type);
@@ -123,13 +128,15 @@ function update(seconds) {
   world.time += seconds;
   world.attack = Math.max(0, world.attack - seconds);
   const blast = world.blast;
-  advanceBlast(world, seconds, beam => smash(world.position + world.facing * beam.distance / 2, beam.distance / 2 + 1));
+  advanceBlast(world, seconds, beam => smash(world.position + world.facing * beam.distance / 2, beam.distance / 2 + 1, null, 'boom'));
   if (!blast && !planted(world) && (world.pointer !== null || world.step > 0)) {
     world.position = Math.min(4490, Math.max(190, world.position + world.facing * 220 * seconds));
     world.stride += seconds * 9;
     world.step -= seconds;
   } else world.stride = 0;
-  updateThrow(world, seconds, smash);
+  const released = world.flying?.released;
+  updateThrow(world, seconds, (position, radius) => smash(position, radius, 'thump'));
+  if (!released && world.flying?.released) noise.throw();
 }
 
 function towerAt(tower, horizontal, vertical, rotation = 0) {
@@ -170,7 +177,7 @@ launch.addEventListener('pointerup', event => {
   if (event.target.id === 'play') battle.start(world.type);
 });
 runGame({
-  world, battle, draw, update, startButton: launch,
+  world, battle, noise, draw, update, startButton: launch,
   start() {
     walk.listen();
     controls.addEventListener('pointerdown', press);

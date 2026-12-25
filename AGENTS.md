@@ -22,13 +22,14 @@ A static site in `public/` with **no build step and no runtime dependencies**. V
 | `public/engine/` | Reusable primitives: screen, touch input, sound, sprites, effects, game loop. Knows nothing about any particular game. | Rarely. Only to add a primitive a game needs, as its own PR. |
 | `public/game/` | The game Christian designs. Starts as a tap-for-sparkles sandbox. | Feature agents. Split into more files as the game grows. |
 | `public/art/` | Pictures: photos of his drawings, generated art. Drawn by file name. | Art agents. |
+| `public/sounds/` | Short recorded sound effects (CC0 / public domain, credited in `CREDITS.md`). Played by file name. | Sound agents. |
 | `tests/` | iPad smoke test and local server. Add game checks in `tests/game.mjs`. | Anyone adding a check. |
 
 Dependencies go one way: `game/` imports `engine/`; `engine/` never imports `game/`. When several agents work at once, give each a different file or folder (for example `game/player.js`, `game/levels.js`, `art/`) so their PRs don't conflict.
 
 ## Engine API (import everything from `../engine/engine.js`)
 ```js
-import { runGame, background, drawSprite, drawText, on, near, sfx, tone, tune, burst, shake, showButton, preload, screen, ctx } from "../engine/engine.js";
+import { runGame, background, drawSprite, drawText, on, near, sfx, tone, tune, play, loadSounds, effectsVolume, burst, shake, showButton, preload, screen, ctx } from "../engine/engine.js";
 
 runGame({
   start() {},      // after the Play tap; sound works from here
@@ -41,6 +42,7 @@ runGame({
 - `drawSprite(what, x, y, size, {rotation, alpha, flip})`: `what` is an emoji (`"🦖"`) or a file in `public/art/` (`"dino.png"`).
 - `drawText(text, x, y, size, {color, outline})`: big outlined text. `background(top, bottom)`: gradient fill.
 - `sfx.ding / boop / boing / uhOh / tada / wahWah()`, `tone(freq, start, dur, opts)`, `tune([[freq, beats], ...])`: sounds with no files.
+- `loadSounds("crash.wav", ...)` then `play("crash.wav", {volume, rate, gap})`: short recorded clips from `public/sounds/`. Repeats closer than `gap` seconds are skipped, a replay fades out the previous copy and at most 4 clips sound at once, so fast tapping never piles up noise. Every clip needs a row in `public/sounds/CREDITS.md` (source, author, CC0/public-domain license). All effects share one `effectsVolume(0–1)` knob; music should get its own.
 - `burst(x, y, {what, count})`, `shake(seconds)`: juice. `showButton(label, onTap, {emoji, color})`: one big full-screen button, for example "try again".
 - `window.__game` exposes `{ running, game }` for tests. Put any game state you want tests to read on the game object.
 
