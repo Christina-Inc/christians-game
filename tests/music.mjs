@@ -109,7 +109,8 @@ export async function checkMusic(page, deviceName) {
   s = await state(tab);
   assert.ok(s.track.endsWith('battle.wav') && s.playing);
   assert.equal(s.switches, steady.switches, 'quick there-and-back did not reload');
-  assert.ok(s.time > steady.time, 'passage carried on from where it was');
+  const moved = (s.time - steady.time + s.duration) % s.duration; // the passage may loop meanwhile
+  assert.ok(moved > 0.5 && moved < 10, `passage carried on from where it was (moved ${moved}s)`);
 
   // Scene changes fade to the next passage, on the same single element.
   await tap(tab, '#free');
