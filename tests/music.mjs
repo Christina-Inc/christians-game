@@ -34,7 +34,7 @@ async function freshBattle(page, deviceName) {
   }, null, { timeout: 10000 });
   const state = await musicOf(fresh);
   assert.equal(state.loop, true);
-  assert.equal(state.volume, 0.35);
+  assert.equal(state.volume, 0.2);
   assert.equal(state.starts, 1);
   assert.equal(await fresh.isVisible('#mute'), true);
   const { width, height } = fresh.viewportSize();
@@ -72,7 +72,19 @@ export async function checkMusic(page, deviceName) {
   assert.equal(state.volume, 0);
   assert.equal(state.playing, true, 'mute silences without stopping');
   await tap('#mute');
-  assert.equal((await music()).volume, 0.35);
+  assert.equal((await music()).volume, 0.2);
+
+  // Effects come first: music dips under every recorded clip (growl, punch,
+  // crash, breath...) and comes back once it ends.
+  // Pause the rival (a finished battle stops its moves) so only our clips play.
+  await page.evaluate(() => { window.__game.game.battle.result = 'win'; });
+  for (const name of ['growl', 'punch', 'crash', 'breath']) {
+    await page.waitForFunction(name => window.__game.game.noise[name]() || null, name, { timeout: 3000 });
+    await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().duck < .45);
+    await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().duck > .95, null, { timeout: 4000 });
+  }
+  assert.equal((await music()).playing, true, 'ducking never stops the music');
+  await page.evaluate(() => { window.__game.game.battle.result = null; });
 
   // Loop: jump to 1 s before the end and check it wraps to the start.
   await page.evaluate(() => { const [t] = window.__players; t.currentTime = t.duration - 1; });
