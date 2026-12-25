@@ -41,7 +41,7 @@ runGame({
 - `drawSprite(what, x, y, size, {rotation, alpha, flip})`: `what` is an emoji (`"🦖"`) or a file in `public/art/` (`"dino.png"`).
 - `drawText(text, x, y, size, {color, outline})`: big outlined text. `background(top, bottom)`: gradient fill.
 - `sfx.ding / boop / boing / uhOh / tada / wahWah()`, `tone(freq, start, dur, opts)`, `tune([[freq, beats], ...])`: sounds with no files.
-- `setTrack(url)`, `playMusic()`, `stopMusic()`, `setMuted(bool)`, `musicState()`: one looping music track. `playMusic()` is safe to call again; it never stacks a second copy. Battle music is `public/music/battle.wav` (used with permission); keep one copy, no extra formats.
+- `followMusic(pick)`, `setMuted(bool)`, `musicState()`: one looping music track at a time. `pick()` returns the URL for the current scene; music fades between tracks, never overlaps, and starts on the first tap. The game's passages live in `public/music/` (cut from the user's suite, used with permission) and are mapped to scenes in `game/soundtrack.js`.
 - `burst(x, y, {what, count})`, `shake(seconds)`: juice. `showButton(label, onTap, {emoji, color})`: one big full-screen button, for example "try again".
 - `window.__game` exposes `{ running, game }` for tests. Put any game state you want tests to read on the game object.
 

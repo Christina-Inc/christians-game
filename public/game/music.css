@@ -1,7 +1,21 @@
-/* 🔊/🔇 battle music mute, in the top row. */
-#mute {
+/* 🔊/🔇 music mute: in the game's top row, and top-right on the creator. */
+.mute {
   background: linear-gradient(#5a4a9c, #241a4d);
   font-size: max(38px, 5vmin);
   letter-spacing: 0;
 }
-#mute[hidden] { display: none; }
+#creator-mute {
+  position: absolute;
+  top: max(3vmin, env(safe-area-inset-top));
+  right: 4vw;
+  z-index: 1;
+  width: max(88px, 10vmin);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 3px solid #fff9;
+  border-radius: 50%;
+  box-shadow: inset 0 -6px #0003, 0 4px 12px #06152b66;
+  color: white;
+  font-family: system-ui;
+}
+#creator-mute:active { transform: scale(.91); }

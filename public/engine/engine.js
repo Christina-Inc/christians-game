@@ -16,7 +16,7 @@ import { drawEffects, shakeOffset } from "./effects.js";
 export { ctx, screen } from "./screen.js";
 export { on, near } from "./input.js";
 export { unlock, tone, tune, sfx } from "./sound.js";
-export { setTrack, playMusic, stopMusic, setMuted, musicState } from "./music.js";
+export { followMusic, setMuted, musicState } from "./music.js";
 export { drawSprite, drawText, preload } from "./sprites.js";
 export { burst, shake } from "./effects.js";
 

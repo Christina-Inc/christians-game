@@ -6,7 +6,7 @@ import { createBattle } from './battle.js';
 import { createStudio } from './studio.js';
 import { walking } from './walk.js';
 import { lift, updateThrow, drawThrow, planted, brace } from './throw.js';
-import { setupBattleMusic } from './battle-music.js';
+import { setupMusic } from './soundtrack.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -89,7 +89,7 @@ function press(event) {
   const button = event.target.closest('button');
   if (!button) return;
   sfx.boop();
-  if (button.id === 'mute') return; // battle-music.js handles it
+  if (button.classList.contains('mute')) return; // soundtrack.js handles it
   if (button.id === 'battle' || button.id === 'free') {
     walk.clear();
     if (button.id === 'battle' && !battle.active) battle.start(world.type);
@@ -164,7 +164,7 @@ function draw() {
   drawThrow(world);
 }
 
-setupBattleMusic();
+setupMusic(() => !document.querySelector('#creator').hidden ? 'opening' : battle.active ? 'battle' : 'free');
 
 const launch = document.querySelector('#launch');
 launch.addEventListener('pointerup', event => {
