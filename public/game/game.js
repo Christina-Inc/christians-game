@@ -1,4 +1,4 @@
-import { runGame, burst, ctx, screen, shake, sfx, on } from '../engine/engine.js';
+import { runGame, burst, ctx, screen, shake, sfx, on, setupOffline } from '../engine/engine.js';
 import { drawMonster } from './monster.js';
 import { drawCity, drawTower } from './city.js';
 import { advanceBlast, drawBlast } from './blast.js';
@@ -232,6 +232,8 @@ function draw() {
 }
 
 setupBattleMusic();
+// Saves the game for offline play; a new deployment only reloads on the untouched monster maker.
+setupOffline({ badge: document.querySelector('#offline'), idle: () => controls.hidden });
 
 const launch = document.querySelector('#launch');
 launch.addEventListener('pointerup', event => {

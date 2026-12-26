@@ -71,6 +71,14 @@ Christina connects the repo to Vercel once (Hobby plan, preset "Other", no build
 - **Models:** the director chooses one per spawn. Any backend works because the rules live in `AGENTS.md` (R8).
 - **Secrets:** none (R12).
 
+### Offline play (implemented)
+Christian plays on an iPad that is often away from Wi-Fi. After one online launch from the Home Screen icon, the game opens and plays with no internet: the monster maker, Battle with its music and sounds, pause and Free Play.
+- `public/offline.json` lists every file the game loads; the smoke test fails if a file in `public/` is missing from it.
+- `engine/offline.js` (in the page) downloads a complete copy into the Cache API, about 59 MB (the battle song is 58 MB). `public/sw.js` only serves the newest complete copy, including the byte ranges iPad Safari asks for when playing media. Before the first copy is complete everything goes to the network as before.
+- Fresh deployments: every online launch or return to the app sends a HEAD per file and compares ETags (Vercel's are content hashes), then downloads only changed files into a new copy that takes over once complete. Pages already open stay on the copy they started from until they close or reload, even if the browser restarts the service worker or another tab saves a newer copy: `sw.js` records each page's copy in Cache Storage and deletes a copy only once it is neither the newest nor used by an open page. An interrupted download resumes. There is no version number to bump, so parallel PRs don't conflict.
+- The page reloads into a new deployment only on the untouched monster maker; otherwise it waits for the next launch, so a fight is never interrupted.
+- A small badge under the title shows ✈️ 42% while saving, ✈️ ✓ when ready, and ✈️ 42% ! when saving stopped.
+
 ### Stored data, later: Supabase (satisfies R11)
 Nothing is stored today, and `localStorage` covers per-iPad progress. When a feature needs shared data (a family leaderboard, saved drawings), add the Supabase integration from Vercel's marketplace. It injects the URL and anon key as Vercel environment variables. Put row-level security on every table, keep the schema in `supabase/migrations/` reviewed in PRs, and store a Supabase access token as a Murmur personal secret only if agents must apply migrations. The browser talks to Supabase directly, so the static-site design is unchanged.
 
@@ -78,7 +86,7 @@ Nothing is stored today, and `localStorage` covers per-iPad progress. When a fea
 
 ### Playing
 - Production: the Vercel URL for `main`. Per PR: the link the Vercel bot comments.
-- On the iPad: Safari → Share → **Add to Home Screen**.
+- On the iPad: Safari → Share → **Add to Home Screen**. Open it from the icon once online and wait for ✈️ ✓ to play offline.
 
 ### Running and testing
 ```bash

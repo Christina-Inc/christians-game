@@ -6,8 +6,8 @@
 //   draw()             called every frame; draw with ctx / drawSprite / drawText
 //
 // runGame(game) shows the start screen, unlocks sound on the Play tap, then
-// runs the loop. Everything else (screen, input, sound, sprites, effects) is
-// re-exported here so a game imports from one place.
+// runs the loop. Everything else (screen, input, sound, music, sprites,
+// effects, offline saving) is re-exported here so a game imports from one place.
 
 import { ctx, screen } from "./screen.js";
 import { unlock, warmSounds } from "./sound.js";
@@ -19,6 +19,7 @@ export { unlock, tone, tune, sfx, play, loadSounds, warmSounds, effectsVolume } 
 export { setTrack, playMusic, stopMusic, pauseMusic, setMuted, musicState } from "./music.js";
 export { drawSprite, drawText, preload } from "./sprites.js";
 export { burst, shake } from "./effects.js";
+export { setupOffline, offlineState } from "./offline.js";
 
 /** Shows a full-screen overlay with one big button; calls `onTap` when pressed. */
 export function showButton(label, onTap, { color = "#1f9d55", emoji = "" } = {}) {

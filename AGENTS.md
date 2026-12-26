@@ -24,6 +24,7 @@ A static site in `public/` with **no build step and no runtime dependencies**. V
 | `public/art/` | Pictures: photos of his drawings, generated art. Drawn by file name. | Art agents. |
 | `public/sounds/` | Short recorded sound effects (CC0 / public domain, credited in `CREDITS.md`). Played by file name. | Sound agents. |
 | `tests/` | iPad smoke test and local server. Add game checks in `tests/game.mjs`. | Anyone adding a check. |
+| `public/offline.json`, `public/sw.js` | Offline play: the list of every file the game loads, and the service worker that serves the saved copy. | **Add every new file in `public/` to `offline.json`** (the test fails and names it otherwise). `sw.js` rarely. |
 
 Dependencies go one way: `game/` imports `engine/`; `engine/` never imports `game/`. When several agents work at once, give each a different file or folder (for example `game/player.js`, `game/levels.js`, `art/`) so their PRs don't conflict.
 
@@ -45,6 +46,7 @@ runGame({
 - `loadSounds("crash.wav", ...)` then `play("crash.wav", {volume, rate, gap})`: short recorded clips from `public/sounds/`. Repeats closer than `gap` seconds are skipped, a replay fades out the previous copy and at most 4 clips sound at once, so fast tapping never piles up noise. Every clip needs a row in `public/sounds/CREDITS.md` (source, author, CC0/public-domain license). All effects share one `effectsVolume(0–1)` knob; music should get its own.
 - `setTrack(url)`, `playMusic()`, `stopMusic()`, `pauseMusic()` (keeps its place), `setMuted(bool)`, `musicState()`: one looping music track. `playMusic()` is safe to call again; it never stacks a second copy. Battle music is `public/music/battle.wav` (used with permission); keep one copy, no extra formats.
 - `burst(x, y, {what, count})`, `shake(seconds)`: juice. `showButton(label, onTap, {emoji, color})`: one big full-screen button, for example "try again".
+- `setupOffline({ badge, idle })`, `offlineState()`: saves every file in `public/offline.json` so the game opens and plays with no internet after one online launch; `badge` shows ✈️ 42% / ✈️ ✓ / ✈️ 42% !. New deployments are fetched on each online launch (only changed files) and reload the page only while `idle()` is true and the screen is untouched, so fights are never interrupted. `game.js` already calls it.
 - `window.__game` exposes `{ running, game }` for tests. Put any game state you want tests to read on the game object.
 
 ## Before opening a PR
