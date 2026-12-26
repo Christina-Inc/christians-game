@@ -177,12 +177,16 @@ export async function checkOffline(shots) {
     assert.equal(await deployed(other), '4', 'the other tab moved to the next deployment');
     await page.waitForTimeout(500);
     assert.equal(await servedDeploy(page, 'bytes=0-'), '2', "another tab's update check doesn't take the copy away");
-    // Copies 1 and 3 have no open page any more; 2 (this fight) and 4 (the other tab) stay.
+    // Kept: the newest copy (4) and each open page's copy: 2 for this fight, and
+    // whatever the step-3 tab and the other tab are on (an untouched tab may
+    // have reloaded into a newer copy). Everything else goes.
     // Tidying runs on every page open and update check; pins younger than 10 s count as open.
     await page.waitForTimeout(10500);
     await other.evaluate(() => navigator.serviceWorker.controller.postMessage('tidy'));
-    for (let i = 0; i < 60 && (await savedDeploys(page)).join() !== '2,4'; i++) await page.waitForTimeout(250);
-    assert.deepEqual(await savedDeploys(page), ['2', '4'], 'the copy in use is kept, unused ones go');
+    const inUse = async () => [...new Set([...await Promise.all([page, first, other].map(tab => servedDeploy(tab))), '4'])].sort();
+    for (let i = 0; i < 60 && (await savedDeploys(page)).join() !== (await inUse()).join(); i++) await page.waitForTimeout(250);
+    assert.deepEqual(await savedDeploys(page), await inUse(), 'copies in use are kept, unused ones go');
+    assert.ok((await savedDeploys(page)).includes('2'), "the fight's copy is kept");
     assert.equal(await page.evaluate(() => window.__game.game.battle.active), true);
     await page.evaluate(() => { window.__song.currentTime = 200; }); // a jump far ahead asks the worker for new byte ranges
     await page.waitForTimeout(1500);
