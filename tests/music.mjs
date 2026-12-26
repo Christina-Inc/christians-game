@@ -17,8 +17,8 @@ async function freshBattle(page, deviceName) {
   const context = await page.context().browser().newContext({ ...devices[deviceName] });
   const fresh = await context.newPage();
   await fresh.addInitScript(countPlayers);
-  let loaded = 0; // requests for the song before the Battle tap
-  const count = request => { if (request.url().endsWith('/music/battle.wav')) loaded += 1; };
+  let loaded = 0; // the player asking for the song before the Battle tap (offline saving fetches it in the background)
+  const count = request => { if (request.url().endsWith('/music/battle.wav') && request.resourceType() === 'media') loaded += 1; };
   fresh.on('request', count);
   await fresh.goto(page.url());
   await fresh.waitForSelector('#forms canvas');
@@ -28,10 +28,8 @@ async function freshBattle(page, deviceName) {
   fresh.off('request', count);
   assert.equal(loaded, 0, 'the song must not download before Battle');
   await fresh.tap('#play');
-  await fresh.waitForFunction(async () => {
-    const s = (await import('/engine/engine.js')).musicState();
-    return s.playing && s.time > 0.5;
-  }, null, { timeout: 10000 });
+  // waitForFunction doesn't await an async predicate, so check the playing element directly.
+  await fresh.waitForFunction(() => [...window.__players].some(a => !a.paused && a.currentTime > 0.5), null, { timeout: 10000 });
   const state = await musicOf(fresh);
   assert.equal(state.loop, true);
   assert.equal(state.volume, 0.35);

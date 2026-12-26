@@ -1,0 +1,164 @@
+// Offline play: one online launch saves the game, then a cold start with the
+// server gone opens it and plays Battle (music, sounds, pause), Free Play and
+// the monster maker. A new deployment arrives on the next online launch,
+// reloads only on the untouched monster maker, never in a fight, and downloads
+// only the files that changed.
+import assert from 'node:assert/strict';
+import { chromium, devices } from 'playwright';
+import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { serve } from './serve.mjs';
+
+const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
+const port = 4175;
+const url = `http://localhost:${port}/`;
+const offline = page => page.evaluate(async () => (await import('/engine/engine.js')).offlineState());
+const music = page => page.evaluate(async () => (await import('/engine/engine.js')).musicState());
+// Polls `fn` in the page (waitForFunction doesn't await async predicates).
+async function until(page, fn, what, tries = 50) {
+  for (let i = 0; i < tries; i++) {
+    if (await page.evaluate(fn).catch(() => false)) return;
+    await page.waitForTimeout(200);
+  }
+  assert.fail(what);
+}
+
+/** Every file the game can load must be listed in public/offline.json. */
+async function checkList() {
+  const { files } = JSON.parse(await readFile(publicDir + 'offline.json', 'utf8'));
+  const onDisk = (await readdir(publicDir, { recursive: true, withFileTypes: true }))
+    .filter(entry => entry.isFile())
+    .map(entry => relative(publicDir, join(entry.parentPath, entry.name)))
+    .filter(file => !/(^sw\.js|^offline\.json|\.md|\.gitkeep)$/.test(file));
+  const missing = onDisk.filter(file => !files.includes(file));
+  assert.deepEqual(missing, [], `add these to public/offline.json so they work offline: ${missing.join(', ')}`);
+  const gone = files.filter(file => !onDisk.includes(file));
+  assert.deepEqual(gone, [], `public/offline.json lists files that don't exist: ${gone.join(', ')}`);
+  return files.length;
+}
+
+async function deploy(site, version) {
+  const file = site + 'index.html';
+  const html = (await readFile(file, 'utf8')).replace(/<meta name="deploy"[^>]*>\n?/, '');
+  await writeFile(file, html.replace('<title>', `<meta name="deploy" content="${version}">\n  <title>`));
+}
+const deployed = page => page.locator('meta[name=deploy]').getAttribute('content', { timeout: 1000 }).catch(() => null);
+
+export async function checkOffline(shots) {
+  const fileCount = await checkList();
+  // A copy of public/ to "redeploy" by editing; the 58 MB song is linked, not copied.
+  const site = await mkdtemp(join(tmpdir(), 'site-')) + '/';
+  await cp(publicDir, site, { recursive: true, filter: src => !src.endsWith('battle.wav') });
+  await symlink(publicDir + 'music/battle.wav', site + 'music/battle.wav');
+  const profile = await mkdtemp(join(tmpdir(), 'ipad-'));
+  const { defaultBrowserType, ...ipad } = devices['iPad (gen 7) landscape'];
+  const launch = (options = {}) => chromium.launchPersistentContext(profile, { ...ipad, ...options });
+  let server = await serve(port, site);
+  const stop = () => { server.closeAllConnections(); server.close(); };
+  let context;
+  try {
+    // 1. First online launch: saves everything, badge goes from % to ✓.
+    context = await launch();
+    let page = context.pages()[0];
+    await page.goto(url);
+    await page.waitForSelector('#offline:not([hidden])');
+    await page.waitForSelector('#offline[data-status=ready]', { timeout: 120000 });
+    assert.equal(await page.textContent('#offline'), '✈️ ✓');
+    const { usage } = await page.evaluate(() => navigator.storage.estimate());
+    const saved = await page.evaluate(async () => {
+      const names = (await caches.keys()).filter(name => name.startsWith('game-'));
+      return { copies: names.length, entries: (await (await caches.open(names[0])).keys()).length };
+    });
+    assert.deepEqual(saved, { copies: 1, entries: fileCount + 1 }, 'one complete copy of every file');
+    await page.screenshot({ path: `${shots}offline-ready-landscape.png` });
+    await context.close();
+
+    // 2. Cold start with no server and no network: everything still works.
+    stop();
+    context = await launch({ offline: true });
+    page = context.pages()[0];
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await page.goto(url);
+    await page.waitForSelector('#forms canvas');
+    await page.waitForSelector('#offline[data-status=ready]');
+    assert.equal(await page.evaluate(() => navigator.onLine), false);
+    await page.tap('#forms [data-type=lava]');
+    await page.tap('#play');
+    await until(page, async () => {
+      const s = (await import('/engine/engine.js')).musicState();
+      return window.__game.game.battle.active && s.playing && s.time > 0.5 && s.duration > 300;
+    }, 'Battle music plays offline');
+    for (const button of ['#smash', '#smash', '#spiral', '#grab']) { await page.tap(button); await page.waitForTimeout(350); }
+    await page.waitForTimeout(1200);
+    const played = await page.evaluate(() => window.__game.game.noise.log.filter(entry => entry.played).map(entry => entry.name));
+    assert.ok(played.length > 0, 'recorded sound effects play offline');
+    await page.tap('#mute');
+    assert.equal((await music(page)).muted, true);
+    await page.screenshot({ path: `${shots}offline-battle-landscape.png` });
+    await page.tap('#pause');
+    assert.equal(await page.evaluate(() => window.__game.game.battle.paused), true);
+    assert.equal((await music(page)).playing, false, 'pause pauses the music');
+    await page.tap('#resume', { force: true }); // ▶ pulses forever
+    await until(page, async () => (await import('/engine/engine.js')).musicState().playing, '▶ carries the music on');
+    await page.tap('#free');
+    await page.tap('#smash');
+    await page.tap('#change');
+    await page.waitForSelector('#creator:not([hidden])');
+    await page.setViewportSize({ width: 810, height: 1080 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${shots}offline-ready-portrait.png` });
+    assert.deepEqual(errors, [], 'no page errors offline');
+    await context.close();
+
+    // 3. Back online with a new deployment: an untouched monster maker reloads
+    //    into it, and only the changed file is downloaded.
+    await deploy(site, 2);
+    server = await serve(port, site);
+    context = await launch();
+    page = context.pages()[0];
+    const songDownloads = [];
+    page.on('request', request => request.url().endsWith('battle.wav') && request.method() === 'GET' && request.resourceType() === 'fetch' && songDownloads.push(request));
+    await page.goto(url);
+    assert.equal((await music(page)).muted, true, 'mute is remembered');
+    for (let i = 0; i < 100 && await deployed(page) !== '2'; i++) await page.waitForTimeout(200);
+    assert.equal(await deployed(page), '2', 'new deployment loads on the monster maker');
+    assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload', 'it opened from the saved copy, then reloaded');
+    assert.equal(songDownloads.length, 0, 'unchanged song is not downloaded again');
+
+    // 4. A deployment arriving mid-fight waits: no reload, the fight goes on.
+    await deploy(site, 3);
+    page = await context.newPage();
+    await page.goto(url);
+    await page.tap('#play');
+    await page.evaluate(() => { window.stillHere = true; });
+    await until(page, async () => (await import('/engine/engine.js')).offlineState().updated, 'the new deployment was saved', 100);
+    await page.waitForTimeout(1000);
+    assert.equal(await page.evaluate(() => window.stillHere && window.__game.game.battle.active), true, 'fight not interrupted');
+    assert.equal(await deployed(page), '2');
+    await context.close();
+    stop();
+
+    // 5. And the next launch, offline again, is the new deployment.
+    context = await launch({ offline: true });
+    page = context.pages()[0];
+    await page.goto(url);
+    assert.equal(await deployed(page), '3', 'the update was saved for offline play');
+    assert.equal((await offline(page)).status, 'ready');
+    await context.close();
+    context = null;
+    console.log(`  offline: ${fileCount} files saved (${(usage / 1e6).toFixed(1)} MB), cold offline start plays Battle with music + sounds, pause, Free Play; updates reload only when idle`);
+  } finally {
+    await context?.close();
+    stop();
+    await rm(site, { recursive: true, force: true });
+    await rm(profile, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  await checkOffline(fileURLToPath(new URL('./screenshots/', import.meta.url)));
+  console.log('offline: ok');
+}

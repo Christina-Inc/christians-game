@@ -28,7 +28,23 @@ let gain = null; // Web Audio gain, because iPad Safari ignores element.volume
 let starts = 0; // times playback actually began (for tests)
 let muted = localStorage.getItem(MUTE_KEY) === "1";
 
+let loaded = false; // the track has played before, so an error later is a hiccup, not a missing file
+let retried = false;
+
 element.addEventListener("play", () => { starts += 1; }); // paused -> playing only
+element.addEventListener("loadedmetadata", () => { loaded = true; });
+element.addEventListener("playing", () => { retried = false; });
+
+// Lost the file part way through (a network hiccup, or the offline copy taking
+// over mid-song): load it again and carry on from the same place, once.
+element.addEventListener("error", () => {
+  if (!loaded || !url || retried) return;
+  retried = true;
+  const time = element.currentTime;
+  element.src = `${url}${url.includes("?") ? "&" : "?"}retry=${Date.now()}`; // a fresh URL, so no half-broken buffer is reused
+  element.currentTime = time;
+  tryPlay();
+});
 
 function route() {
   const audio = audioContext();
@@ -73,13 +89,22 @@ document.addEventListener("visibilitychange", () => {
  */
 export function setTrack(src) {
   url = src || null;
+  loaded = false;
   if (url) element.src = url;
   else element.removeAttribute("src");
   tryPlay();
   if (!url) return Promise.resolve(false);
   return new Promise((resolve) => {
-    element.addEventListener("loadedmetadata", () => resolve(true), { once: true });
-    element.addEventListener("error", () => { url = null; resolve(false); }, { once: true });
+    const done = (ok) => {
+      element.removeEventListener("loadedmetadata", yes);
+      element.removeEventListener("error", no);
+      if (!ok) url = null;
+      resolve(ok);
+    };
+    const yes = () => done(true);
+    const no = () => done(false);
+    element.addEventListener("loadedmetadata", yes);
+    element.addEventListener("error", no);
   });
 }
 

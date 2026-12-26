@@ -142,3 +142,18 @@ button canvas, button svg { position: absolute; inset: 0; margin: auto; width: 1
   #colors { grid-column: 1 / -1; justify-content: space-around; }
   #colors button { flex: none; width: max(88px, 11vmin); }
 }
+
+/* Offline badge on the monster maker (engine/offline.js): ✈️ 42% while saving,
+   ✈️ ✓ when the game works with no internet, amber ✈️ 42% ! when saving stopped.
+   For grown-ups, so it stays small and out of the way; it is not a button. */
+#offline {
+  /* Under the title: the top-right corner holds the key hints on computers. */
+  position: absolute; left: 4vw; top: calc(max(4vmin, env(safe-area-inset-top)) + 10.5vmin); margin: 0;
+  padding: .35em .8em; border-radius: 999px; border: 2px solid #ffffff4d;
+  background: linear-gradient(90deg, #4fd2ff66 var(--done, 0%), #100f2899 0);
+  color: #fff; font: 800 max(15px, 1.9vmin)/1.2 system-ui; letter-spacing: .02em;
+  text-shadow: 0 1px 2px #0008; pointer-events: none;
+}
+#offline[hidden] { display: none; }
+#offline[data-status=ready] { background: #100f2899; border-color: #8cf0a466; color: #b8ffc9; }
+#offline[data-status=incomplete] { background: linear-gradient(90deg, #ffbe3766 var(--done, 0%), #100f2899 0); border-color: #ffd36e99; color: #ffe08a; }
