@@ -75,7 +75,7 @@ Christina connects the repo to Vercel once (Hobby plan, preset "Other", no build
 Christian plays on an iPad that is often away from Wi-Fi. After one online launch from the Home Screen icon, the game opens and plays with no internet: the monster maker, Battle with its music and sounds, pause and Free Play.
 - `public/offline.json` lists every file the game loads; the smoke test fails if a file in `public/` is missing from it.
 - `engine/offline.js` (in the page) downloads a complete copy into the Cache API, about 59 MB (the battle song is 58 MB). `public/sw.js` only serves the newest complete copy, including the byte ranges iPad Safari asks for when playing media. Before the first copy is complete everything goes to the network as before.
-- Fresh deployments: every online launch or return to the app sends a HEAD per file and compares ETags (Vercel's are content hashes), then downloads only changed files into a new copy that takes over once complete. An interrupted download resumes. There is no version number to bump, so parallel PRs don't conflict.
+- Fresh deployments: every online launch or return to the app sends a HEAD per file and compares ETags (Vercel's are content hashes), then downloads only changed files into a new copy that takes over once complete. Pages already open stay on the copy they started from, which is kept until the next check. An interrupted download resumes. There is no version number to bump, so parallel PRs don't conflict.
 - The page reloads into a new deployment only on the untouched monster maker; otherwise it waits for the next launch, so a fight is never interrupted.
 - A small badge under the title shows ✈️ 42% while saving, ✈️ ✓ when ready, and ✈️ 42% ! when saving stopped.
 
