@@ -91,11 +91,10 @@ async function download(url, cache, progress) {
 const CHANGED = Symbol("the deployment changed while saving");
 
 // Compares every file with the server, downloads what changed into a new copy,
-// and swaps it in once complete. Resolves true if a newer copy took over.
+// and swaps it in once complete.
 async function refresh() {
   for (let pass = 1; ; pass++) {
-    const result = await savePass();
-    if (result !== CHANGED) return result;
+    if (await savePass() !== CHANGED) return;
     if (pass === 3) throw new Error(CHANGED.description); // try again at the next check
   }
 }
@@ -115,7 +114,7 @@ async function savePass() {
   const savedIds = current && await Promise.all(urls.map(async (url) => (await current.cache.match(url))?.headers.get("x-offline-id")));
   const sameFiles = current && (await current.cache.keys()).length === urls.length + 1;
   const unchanged = sameFiles && heads.every((head, i) => head.id === savedIds[i]);
-  if (unchanged) return false;
+  if (unchanged) return;
 
   // Carry on with a download that stopped part way, or start a new copy.
   const name = all.findLast((copy) => !copy.complete && (!current || copy.name > current.name))?.name ?? `game-${Date.now()}`;
@@ -140,8 +139,7 @@ async function savePass() {
   const stored = await Promise.all(urls.map(async (url) => (await staging.match(url))?.headers.get("x-offline-id")));
   const live = await Promise.all(urls.map(async (url) => identity((await ask(url, "HEAD")).headers)));
   if (listed.join() !== files.join() || live.some((id, i) => id !== stored[i])) return CHANGED;
-  await staging.put(COMPLETE, new Response(JSON.stringify({ files, saved: new Date().toISOString() })));
-  return Boolean(current);
+  await staging.put(COMPLETE, Response.json({ copy: name, files, saved: new Date().toISOString() }));
 }
 
 async function save() {
@@ -149,13 +147,14 @@ async function save() {
   saving = (async () => {
     try {
       const run = () => refresh();
-      const updated = await (navigator.locks ? navigator.locks.request("offline-save", run) : run());
+      await (navigator.locks ? navigator.locks.request("offline-save", run) : run());
       checked = performance.now();
       (await navigator.serviceWorker.ready).active?.postMessage("tidy"); // old copies nobody uses
       show("ready", 100);
       navigator.storage?.persist?.();
-      // Only pages that came from an older saved copy need the new one.
-      if (updated && navigator.serviceWorker.controller) state.updated = true;
+      // Only pages running on an older saved copy need the new one, whichever
+      // tab saved it.
+      if (await outdated()) state.updated = true;
       reloadIfIdle();
     } catch {
       if (state.status !== "ready") show("incomplete");
@@ -164,6 +163,15 @@ async function save() {
     }
   })();
   return saving;
+}
+
+// True when this page runs on a saved copy older than the newest one. sw.js
+// answers the marker from the copy this page started on.
+async function outdated() {
+  if (!navigator.serviceWorker.controller) return false; // came from the network
+  const mine = await fetch(COMPLETE).then((response) => response.ok ? response.json() : null, () => null);
+  const newest = (await copies()).findLast((copy) => copy.complete)?.name;
+  return Boolean(mine && newest && mine.copy !== newest);
 }
 
 function reloadIfIdle() {

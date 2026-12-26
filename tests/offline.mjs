@@ -177,6 +177,18 @@ export async function checkOffline(shots) {
     assert.equal(await deployed(other), '4', 'the other tab moved to the next deployment');
     await page.waitForTimeout(500);
     assert.equal(await servedDeploy(page, 'bytes=0-'), '2', "another tab's update check doesn't take the copy away");
+    // Tabs that didn't save it learn at their next check (here: coming back to
+    // the foreground, at most every 30 s): the untouched step-3 tab reloads
+    // into it, the fight only marks it for later.
+    const comeBack = tab => tab.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))).catch(() => {});
+    for (let i = 0; i < 25 && (await deployed(first) !== '4' || !(await offline(page)).updated); i++) {
+      await Promise.all([comeBack(first), comeBack(page)]);
+      await page.waitForTimeout(2000);
+    }
+    assert.equal(await deployed(first), '4', "an idle tab reloads into the copy another tab saved");
+    assert.equal((await offline(page)).updated, true, 'the fight knows a newer copy is waiting');
+    assert.equal(await page.evaluate(() => window.stillHere && window.__game.game.battle.active), true, 'and keeps fighting');
+    assert.equal(await servedDeploy(page, 'bytes=0-'), '2');
     // Kept: the newest copy (4) and each open page's copy: 2 for this fight, and
     // whatever the step-3 tab and the other tab are on (an untouched tab may
     // have reloaded into a newer copy). Everything else goes.
@@ -213,15 +225,18 @@ export async function checkOffline(shots) {
     });
     const saver = await context.newPage();
     await saver.goto(url);
-    const newestDeploy = () => saver.evaluate(async () => {
+    // Look at the caches from a page without the game, which may reload itself into the new copy.
+    const inspector = await context.newPage();
+    await inspector.goto(url + 'manifest.webmanifest');
+    const newestDeploy = () => inspector.evaluate(async () => {
       for (const name of (await caches.keys()).filter(name => name.startsWith('game-')).sort().reverse()) {
         const cache = await caches.open(name);
         if (await cache.match('/offline-complete')) return /name="deploy" content="(\d+)"/.exec(await (await cache.match('/index.html')).text())?.[1];
       }
     }).catch(() => null);
-    for (let i = 0; i < 150 && !['5', '6'].includes(await newestDeploy()); i++) await saver.waitForTimeout(200);
+    for (let i = 0; i < 150 && !['5', '6'].includes(await newestDeploy()); i++) await inspector.waitForTimeout(200);
     assert.ok(studioDownloads >= 1, 'the mid-way deployment happened while saving');
-    const mixed = await saver.evaluate(async () => {
+    const mixed = await inspector.evaluate(async () => {
       for (const name of (await caches.keys()).filter(name => name.startsWith('game-')).sort().reverse()) {
         const cache = await caches.open(name);
         if (!(await cache.match('/offline-complete'))) continue;

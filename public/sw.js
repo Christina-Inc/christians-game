@@ -68,10 +68,12 @@ async function tidy() {
     if (open.has(id) || Date.now() - at < 10_000) used.add(name);
     else { pins.delete(id); await store.delete(request); }
   }
+  // Names are "game-<time>", so anything newer than `latest` is a copy still
+  // downloading or one completed while this runs: never touched here.
   const latest = await newest();
-  for (const name of (await caches.keys()).filter((name) => name.startsWith("game-"))) {
-    const downloading = name > (latest ?? "") && !(await (await caches.open(name)).match(COMPLETE));
-    if (name !== latest && !downloading && !used.has(name)) await caches.delete(name);
+  if (!latest) return;
+  for (const name of await caches.keys()) {
+    if (name.startsWith("game-") && name < latest && !used.has(name)) await caches.delete(name);
   }
 }
 
