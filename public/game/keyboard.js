@@ -6,6 +6,7 @@
 //   B            ⚔️ Battle             P      🏙️ Free Play
 //   R            ↻                     M      🔊 / 🔇
 //   Enter        again / pick          Esc    ✎ change monster
+//   H            ⏸ pause in Battle; H or Enter carries on ▶
 //
 // On the monster maker, arrows move between choices and Enter or Space picks.
 
@@ -13,7 +14,7 @@ import { sfx } from '../engine/engine.js';
 
 const walkKeys = { ArrowLeft: -1, KeyA: -1, ArrowRight: 1, KeyD: 1 };
 const buttonKeys = {
-  Space: '#smash', KeyE: '#grab', KeyF: '#spiral', KeyR: '#reset', KeyM: '#mute', Escape: '#change'
+  Space: '#smash', KeyE: '#grab', KeyF: '#spiral', KeyR: '#reset', KeyM: '#mute', Escape: '#change', KeyH: '#pause', Pause: '#pause'
 };
 const launchKeys = { KeyB: '#play', KeyP: '#explore' };
 const modeKeys = { KeyB: '#battle', KeyP: '#free' };
@@ -57,6 +58,7 @@ export function keyboard(onWalkPress) {
   const tray = document.querySelector('#tray');
   const controls = document.querySelector('#controls');
   const again = document.querySelector('#again');
+  const paused = document.querySelector('#paused');
   const held = [];
 
   function clear() {
@@ -111,7 +113,10 @@ export function keyboard(onWalkPress) {
       ['Enter', 'Space'].includes(event.code);
     if (known) event.preventDefault(); // no scrolling, no double press of a focused button
     if (event.repeat) return;
-    if (playing) {
+    if (playing && !paused.hidden) {
+      // Paused: only ▶ keys work, so nothing else sneaks into the frozen fight.
+      if (['KeyH', 'Pause', 'Enter'].includes(event.code)) tap(document.querySelector('#resume'), 'pointerup');
+    } else if (playing) {
       // A button clicked with the mouse keeps focus; hand it back to the game.
       if (creator.contains(document.activeElement)) document.activeElement.blur();
       playKey(event);

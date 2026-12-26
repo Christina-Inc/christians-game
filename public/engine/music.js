@@ -5,6 +5,7 @@
 //   setTrack(src)   use this audio file URL; resolves true once it can play, false if missing
 //   playMusic()     start looping; does nothing if already playing or no track
 //   stopMusic()     stop and rewind
+//   pauseMusic()    stop but keep the place; playMusic() carries on from there
 //   setMuted(bool)  silence music without stopping it; remembered on this device
 //
 // iPad Safari only starts media from a tap. If play() is refused, the music
@@ -94,6 +95,12 @@ export function stopMusic() {
   wanted = false;
   element.pause();
   if (url) element.currentTime = 0;
+}
+
+/** Pauses the track where it is (no rewind). playMusic() resumes from there. */
+export function pauseMusic() {
+  wanted = false;
+  element.pause();
 }
 
 /** Silences or restores the music without stopping it. Saved on this device. */

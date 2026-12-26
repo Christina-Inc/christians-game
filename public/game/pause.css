@@ -1,0 +1,47 @@
+/* ⏸ in the top row during Battle, and the big ▶ that carries on. */
+#pause {
+  background: linear-gradient(#ffe36a, #f0a312);
+  border-color: #fff;
+  color: #3b2300;
+  font-size: max(40px, 5.5vmin);
+  letter-spacing: 0;
+  text-shadow: none;
+}
+#pause[hidden], #paused[hidden] { display: none; }
+#paused {
+  z-index: 10;
+  background: #0b1430a6;
+  touch-action: none;
+}
+#paused .pause-sign { color: #ffe36a; text-shadow: 0 4px 12px #0008; }
+#resume {
+  width: clamp(180px, 38vmin, 340px);
+  height: clamp(180px, 38vmin, 340px);
+  padding: 0 0 0 .12em;
+  background: linear-gradient(#5ef08f, #1f9d55);
+  box-shadow: 0 0 0 1.2vmin #ffffff40, 0 10px 30px #0008;
+}
+#resume:focus-visible { outline: 6px solid #ffeb67; outline-offset: 6px; }
+#resume.nudge { animation: nudge .45s ease-in-out, pulse 1.2s ease-in-out .45s infinite; }
+@keyframes nudge {
+  25% { transform: scale(1.15) rotate(-8deg); }
+  75% { transform: scale(1.15) rotate(8deg); }
+}
+/* Key hint (computers only, like the other buttons): which keys press ▶. */
+#resume { position: relative; }
+#resume[data-key]::after {
+  content: attr(data-key);
+  position: absolute; left: 50%; bottom: -.6em; transform: translateX(-50%);
+  padding: .2em .5em; border-radius: .45em; white-space: nowrap;
+  background: #fff; color: #1b2440; box-shadow: 0 2px 0 #0007;
+  font: 800 17px/1 system-ui; letter-spacing: 0;
+}
+/* Portrait: ⏸ fills up the top row, so the mode buttons get slimmer and may
+   wrap their words instead of pushing buttons off the edge (small iPads, other fonts). */
+@media (orientation: portrait) {
+  .top:has(#pause:not([hidden])) { gap: 1.2vmin; }
+  .top:has(#pause:not([hidden])) .modes { flex: 0 1 auto; min-width: 0; }
+  .top:has(#pause:not([hidden])) .modes button {
+    flex: 0 1 auto; min-width: 88px; padding-inline: 1.2vmin; font-size: max(17px, 2.5vmin); line-height: 1.1;
+  }
+}

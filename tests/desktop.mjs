@@ -1,6 +1,7 @@
 // Computer play: keyboard only, then mouse only, in a desktop browser.
 import assert from 'node:assert/strict';
 import { checkGuard } from './guard.mjs';
+import { checkPauseKeys } from './pause.mjs';
 
 export async function checkDesktop(browser, port, shots) {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
@@ -75,6 +76,8 @@ export async function checkDesktop(browser, port, shots) {
   await key.press('KeyR');
   await key.press('KeyR');
   assert.equal((await fight()).rival.hp, 10);
+  await checkPauseKeys(page);
+  await page.screenshot({ path: `${shots}desktop-pause.png` });
 
   // Free Play by keyboard: newest held key wins, punch while walking.
   await key.press('KeyP');
