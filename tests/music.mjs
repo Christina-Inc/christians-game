@@ -10,6 +10,8 @@ const countPlayers = () => {
   const play = HTMLMediaElement.prototype.play;
   HTMLMediaElement.prototype.play = function () { window.__players.add(this); return play.call(this); };
 };
+// waitForFunction does not await async predicates, so they read this sync accessor.
+const installAccessor = async () => { window.__music = (await import('/engine/engine.js')).musicState; };
 const musicOf = page => page.evaluate(async () => (await import('/engine/engine.js')).musicState());
 
 /** Fresh session: one tap on the creator's ⚔️ Battle starts the music. */
@@ -21,20 +23,21 @@ async function freshBattle(page, deviceName) {
   const count = request => { if (request.url().endsWith('/music/battle.wav')) loaded += 1; };
   fresh.on('request', count);
   await fresh.goto(page.url());
+  await fresh.evaluate(installAccessor);
   await fresh.waitForSelector('#forms canvas');
   assert.equal(await fresh.locator('input[type=file]').count(), 0, 'no file picker');
-  await fresh.waitForFunction(async () => (await import('/engine/engine.js')).musicState().hasTrack);
+  await fresh.waitForFunction(() => window.__music().hasTrack);
   await fresh.waitForTimeout(1500);
   fresh.off('request', count);
   assert.equal(loaded, 0, 'the song must not download before Battle');
   await fresh.tap('#play');
-  await fresh.waitForFunction(async () => {
-    const s = (await import('/engine/engine.js')).musicState();
+  await fresh.waitForFunction(() => {
+    const s = window.__music();
     return s.playing && s.time > 0.5;
   }, null, { timeout: 10000 });
   const state = await musicOf(fresh);
   assert.equal(state.loop, true);
-  assert.equal(state.volume, 0.35);
+  assert.equal(state.volume, 0.2);
   assert.equal(state.starts, 1);
   assert.equal(await fresh.isVisible('#mute'), true);
   const { width, height } = fresh.viewportSize();
@@ -44,7 +47,28 @@ async function freshBattle(page, deviceName) {
   return { ...state, loaded };
 }
 
+/** Muting before the music has ever played, then unmuting in Battle, is audible. */
+async function muteBeforeMusic(page, deviceName) {
+  const context = await page.context().browser().newContext({ ...devices[deviceName] });
+  const tab = await context.newPage();
+  await tab.goto(page.url());
+  await tab.waitForSelector('#forms canvas');
+  await tab.evaluate(installAccessor);
+  await tab.tap('#explore');
+  await tab.tap('#mute');
+  await tab.tap('#battle');
+  await tab.waitForFunction(() => window.__music().playing);
+  await tab.tap('#mute');
+  const s = await musicOf(tab);
+  assert.equal(s.muted, false);
+  assert.equal(s.volume, 0.2);
+  assert.equal(s.elementVolume, 1, 'the element itself is not left silent');
+  await context.close();
+}
+
 export async function checkMusic(page, deviceName) {
+  await page.evaluate(installAccessor);
+  await muteBeforeMusic(page, deviceName);
   const music = () => musicOf(page);
   const tap = async selector => { await page.tap(selector); await page.waitForTimeout(150); };
   const fresh = await freshBattle(page, deviceName);
@@ -54,7 +78,7 @@ export async function checkMusic(page, deviceName) {
   if ((await page.evaluate(() => window.__game.game.battle.active))) await tap('#free');
   const before = (await music()).starts;
   await tap('#battle');
-  await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().playing);
+  await page.waitForFunction(() => window.__music().playing);
   await tap('#reset');
   for (let i = 0; i < 3; i++) {
     await page.evaluate(() => { document.querySelector('#again').hidden = false; });
@@ -72,12 +96,24 @@ export async function checkMusic(page, deviceName) {
   assert.equal(state.volume, 0);
   assert.equal(state.playing, true, 'mute silences without stopping');
   await tap('#mute');
-  assert.equal((await music()).volume, 0.35);
+  assert.equal((await music()).volume, 0.2);
+
+  // Effects come first: music dips under every recorded clip (growl, punch,
+  // crash, breath...) and comes back once it ends.
+  // Pause the rival (a finished battle stops its moves) so only our clips play.
+  await page.evaluate(() => { window.__game.game.battle.result = 'win'; });
+  for (const name of ['growl', 'punch', 'crash', 'breath']) {
+    await page.waitForFunction(name => window.__game.game.noise[name]() || null, name, { timeout: 3000 });
+    await page.waitForFunction(() => window.__music().duck < .45);
+    await page.waitForFunction(() => window.__music().duck > .95, null, { timeout: 4000 });
+  }
+  assert.equal((await music()).playing, true, 'ducking never stops the music');
+  await page.evaluate(() => { window.__game.game.battle.result = null; });
 
   // Loop: jump to 1 s before the end and check it wraps to the start.
   await page.evaluate(() => { const [t] = window.__players; t.currentTime = t.duration - 1; });
-  await page.waitForFunction(async () => {
-    const s = (await import('/engine/engine.js')).musicState();
+  await page.waitForFunction(() => {
+    const s = window.__music();
     return s.playing && s.time < 2;
   }, null, { timeout: 8000 });
   assert.equal((await music()).starts - before, 1, 'looping is not a new start');

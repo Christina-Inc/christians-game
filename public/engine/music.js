@@ -12,9 +12,14 @@
 // retries on the next tap anywhere, so callers never handle that themselves.
 // Volume goes through the shared Web Audio context once unlock() has run.
 
-import { audioContext, unlock } from "./sound.js";
+import { audioContext, onEffect, unlock } from "./sound.js";
 
-const VOLUME = 0.35; // under the sfx, which are short and loud
+// Music sits well under the effects: at 0.2 its loud passages are about 9 dB
+// below punches and crashes. While a recorded effect plays the music dips a
+// further 8 dB (DUCK), so even the quiet rival growl stays clear.
+const VOLUME = 0.2;
+const DUCK = 0.4;
+const DUCK_RELEASE = 0.25; // seconds after the effect ends to come back up
 const MUTE_KEY = "music-muted";
 
 const element = new Audio();
@@ -25,6 +30,8 @@ element.setAttribute("playsinline", "");
 let url = null;
 let wanted = false; // a caller asked for music and has not stopped it
 let gain = null; // Web Audio gain, because iPad Safari ignores element.volume
+let duck = null; // dips the music under sound effects
+let duckUntil = 0;
 let starts = 0; // times playback actually began (for tests)
 let muted = localStorage.getItem(MUTE_KEY) === "1";
 
@@ -34,9 +41,22 @@ function route() {
   const audio = audioContext();
   if (gain || !audio) return;
   gain = audio.createGain();
-  audio.createMediaElementSource(element).connect(gain).connect(audio.destination);
+  duck = audio.createGain();
+  element.volume = 1; // from here the gains set the level (an early mute may have zeroed it)
+  audio.createMediaElementSource(element).connect(duck).connect(gain).connect(audio.destination);
   applyVolume();
 }
+
+// Dip under each recorded effect, then come back up once the last one ends.
+onEffect((seconds) => {
+  const audio = audioContext();
+  if (!duck || !audio) return;
+  const now = audio.currentTime;
+  duckUntil = Math.max(duckUntil, now + seconds);
+  duck.gain.cancelScheduledValues(now);
+  duck.gain.setTargetAtTime(DUCK, now, 0.015);
+  duck.gain.setTargetAtTime(1, duckUntil, DUCK_RELEASE / 3);
+});
 
 function applyVolume() {
   const level = muted ? 0 : VOLUME;
@@ -120,6 +140,8 @@ export function musicState() {
     loop: element.loop,
     muted,
     volume: Math.round((gain ? gain.gain.value : element.volume) * 100) / 100,
+    duck: duck ? Math.round(duck.gain.value * 100) / 100 : 1,
+    elementVolume: element.volume,
     time: element.currentTime,
     starts,
   };
