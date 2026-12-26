@@ -7,7 +7,7 @@ import { createStudio } from './studio.js';
 import { noise } from './noise.js';
 import { walking } from './walk.js';
 import { lift, updateThrow, drawThrow, planted, brace, reach, advancePieces } from './throw.js';
-import { setupBattleMusic } from './battle-music.js';
+import { setupMusic } from './soundtrack.js';
 import { keyboard } from './keyboard.js';
 import { createPause } from './pause.js';
 
@@ -121,7 +121,7 @@ function press(event) {
   if (!button || battle.paused) return;
   const breathes = button === spiral && !(battle.active ? battle.blast || battle.result : world.blast);
   if (!breathes) sfx.boop();
-  if (button.id === 'mute') return; // battle-music.js handles it
+  if (button.classList.contains('mute')) return; // soundtrack.js handles it
   if (button.id === 'pause') return pause.pause();
   if (button.id === 'battle' || button.id === 'free') {
     walk.clear();
@@ -231,7 +231,7 @@ function draw() {
   drawThrow(world);
 }
 
-setupBattleMusic();
+setupMusic(() => !document.querySelector('#creator').hidden ? 'opening' : battle.paused ? null : battle.active ? 'battle' : 'free');
 
 const launch = document.querySelector('#launch');
 launch.addEventListener('pointerup', event => {

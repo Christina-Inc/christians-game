@@ -4,7 +4,7 @@
 //   ← → or A D   walk (hold)          Space  punch 👊
 //   E            lift / throw ✋       F      atomic breath ⚡
 //   B            ⚔️ Battle             P      🏙️ Free Play
-//   R            ↻                     M      🔊 / 🔇
+//   R            ↻                     M      🔊 / 🔇 (also on the monster maker)
 //   Enter        again / pick          Esc    ✎ change monster
 //   H            ⏸ pause in Battle; H or Enter carries on ▶
 //
@@ -79,8 +79,11 @@ export function keyboard(onWalkPress) {
     const { code } = event;
     if (launchKeys[code]) return tap(document.querySelector(launchKeys[code]), 'pointerup');
     if (aim[code]) return move(tray, aim[code]);
+    const mute = document.querySelector('#creator-mute');
+    if (code === 'KeyM') return tap(mute, 'pointerdown');
     if (code === 'Enter' || code === 'Space') {
       const focused = document.activeElement;
+      if (focused === mute) return tap(mute, 'pointerdown');
       return tray.contains(focused) && focused.matches('button') && tap(focused, 'pointerup');
     }
     return false;

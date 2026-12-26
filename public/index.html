@@ -22,6 +22,7 @@
 <body>
   <canvas id="game" aria-label="Christian's game"></canvas>
   <section id="creator" aria-label="Make a monster">
+    <button id="creator-mute" class="mute" data-key="M" aria-label="Mute music" aria-pressed="false">🔊</button>
     <h1>MY <span>MONSTER</span></h1>
     <p id="keyhelp" aria-hidden="true"><kbd>← ↑ → ↓</kbd> <kbd>Enter</kbd></p>
     <div id="tray">
@@ -39,7 +40,7 @@
         <button id="battle" data-key="B" aria-pressed="false">⚔️ Battle</button>
       </div>
       <button id="pause" data-key="H" aria-label="Pause" aria-pressed="false" hidden>⏸</button>
-      <button id="mute" data-key="M" aria-label="Mute music" aria-pressed="false" hidden>🔊</button>
+      <button id="mute" class="mute" data-key="M" aria-label="Mute music" aria-pressed="false">🔊</button>
       <button id="reset" data-key="R" aria-label="Rebuild city">↻</button>
     </div>
     <div id="health" hidden>

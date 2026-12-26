@@ -1,12 +1,13 @@
 // Battle pause: the ⏸ button in the top row freezes the fight exactly where it
-// is (health, attacks, flying towers, walking, timers) and pauses the music
-// without rewinding it. One big ▶ in the middle carries on.
+// is (health, attacks, flying towers, walking, timers); game.js gives the
+// soundtrack no scene while battle.paused, so the music waits in place. One
+// big ▶ in the middle carries on.
 //
 // While paused the game's update() is skipped, so nothing in the battle moves
 // or counts down. Held walk fingers and keys are let go, so nobody keeps
 // walking after the break. Mute is never touched.
 
-import { pauseMusic, playMusic, sfx } from '../engine/engine.js';
+import { sfx } from '../engine/engine.js';
 
 /** `letGo()` drops held walk fingers and keys. */
 export function createPause(battle, letGo) {
@@ -25,7 +26,6 @@ export function createPause(battle, letGo) {
     if (!battle.active || battle.paused) return;
     letGo();
     show(true);
-    pauseMusic();
     resume.focus({ preventScroll: true });
   }
 
@@ -33,7 +33,6 @@ export function createPause(battle, letGo) {
     if (!battle.paused) return;
     show(false);
     sfx.ding();
-    if (battle.active) playMusic(); // picks up where it paused; never a second copy
   }
 
   // pointerup, like the Play button: the finger that pressed ⏸ can't land on ▶.
