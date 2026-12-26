@@ -6,7 +6,7 @@ import { noise } from './noise.js';
 import { advanceFlight, advanceGrip, drawArm, drawLoad, ease, pickup, pose, reach } from './motion.js';
 
 const names = { space: 'Purple', ice: 'Ice', dragon: 'Dragon', robot: 'Robot', classic: 'Classic', lava: 'Lava' };
-const windup = 1.65;
+const windup = 1.4;
 
 function arena() {
   const scale = Math.min(screen.width / 900, screen.height / 660);
@@ -25,6 +25,11 @@ export function createBattle(types, towerAt, look) {
   const grab = document.querySelector('#grab');
   const spiral = document.querySelector('#spiral');
   const reset = document.querySelector('#reset');
+  const back = document.querySelector('[data-walk="-1"]');
+  function offerGuard(show) {
+    back.textContent = show ? '🛡️' : '◀︎';
+    back.setAttribute('aria-label', show ? 'Block and step back' : 'Walk left');
+  }
   let confirmReset;
   function cancelReset() {
     clearTimeout(confirmReset);
@@ -35,6 +40,7 @@ export function createBattle(types, towerAt, look) {
   let player, rival, freeControls;
 
   function mode(active) {
+    offerGuard(false);
     cancelReset();
     battle.active = active;
     health.hidden = !active;
@@ -52,7 +58,9 @@ export function createBattle(types, towerAt, look) {
     Object.assign(player, { color: look.color, spikes: look.spikes });
     rival = fighter(type === opponent ? types[(types.indexOf(type) + 1) % types.length] : opponent, 670);
     Object.assign(battle, { player, rival, time: 0, pointer: null, step: 0, result: null,
-      warning: 0, rest: .65, held: null, flying: null, blast: null, rebuild: 0, follow: 0, debris: null, reaching: false, queued: false, freeze: 0, speed: 0, towerX: 370, grabGap: null });
+      warning: 0, guarding: false, lastPunch: -Infinity, rest: .35,
+      held: null, flying: null, blast: null, rebuild: 0, follow: 0, debris: null,
+      reaching: false, queued: false, freeze: 0, speed: 0, towerX: 370, grabGap: null });
     grab.textContent = '✋';
     health.querySelector('strong').textContent = `YOU · ${names[type]}`;
     health.querySelector('div:last-child strong').textContent = names[rival.type];
@@ -72,6 +80,11 @@ export function createBattle(types, towerAt, look) {
 
   function hit(target, damage, how) {
     noise[how === 'punch' && target === player ? 'ouch' : how]();
+    if (target === rival) {
+      const punch = how === 'punch';
+      if (punch && battle.time - battle.lastPunch < 1) damage = 1;
+      battle.lastPunch = punch ? battle.time : -Infinity;
+    }
     target.hp = Math.max(0, target.hp - damage);
     target.hurt = .55;
     target.velocity = target === player ? -260 : 260;
@@ -81,6 +94,9 @@ export function createBattle(types, towerAt, look) {
     health.querySelectorAll('meter')[target === player ? 0 : 1].value = target.hp;
     if (target.hp) return;
     battle.result = target === rival ? 'win' : 'loss';
+    battle.warning = 0;
+    battle.guarding = false;
+    offerGuard(false);
     battle.blast = battle.flying = null;
     battle.held = null;
     again.textContent = target === rival ? '🏆 You win!  ↻ Again' : '😵 Try again  ↻';
@@ -107,6 +123,7 @@ export function createBattle(types, towerAt, look) {
     if (confirmReset) cancelReset();
     if (battle.result) return;
     if (button.dataset.walk) {
+      if (button === back && (battle.warning || rival.attack > .32)) battle.guarding = true;
       battle.pointer = pointer;
       battle.direction = Number(button.dataset.walk);
       battle.step = .2;
@@ -191,13 +208,25 @@ export function createBattle(types, towerAt, look) {
       attacker.attack = Math.max(0, previous - dt);
       const gap = rival.x - player.x;
       if (previous > .32 && gap > 235) {
-        const step = Math.min(gap - 235, (attacker === player ? 560 : 290) * dt);
+        const step = Math.min(gap - 235, (attacker === player ? 560 : 435) * dt);
         attacker.x += attacker === player ? step : -step;
         attacker.stride = battle.time * 12;
       }
       if (previous > .32 && attacker.attack <= .32) {
-        if (rival.x - player.x <= 244) hit(attacker === player ? rival : player, 2, 'punch');
-        else noise.miss();
+        const reaches = rival.x - player.x <= 244;
+        if (attacker === player) {
+          if (reaches) hit(rival, 2, 'punch');
+          else noise.miss();
+        } else {
+          if (battle.guarding && reaches) {
+            rival.velocity = 260;
+            noise.thump();
+          } else if (reaches) hit(player, player.hp > 4 ? 3 : 2, 'punch');
+          else noise.miss();
+          if (player.hp <= 4) battle.rest = 1.65;
+          battle.guarding = false;
+          offerGuard(false);
+        }
       }
     }
     if (battle.result) return;
@@ -206,16 +235,18 @@ export function createBattle(types, towerAt, look) {
     battle.rest -= dt;
     if (battle.rest > 0) return;
     const gap = rival.x - player.x;
-    if (!battle.warning && (gap <= 300 || rival.hp < 10)) battle.warning = windup;
-    if (gap > 240 && (!battle.warning || battle.warning > .6)) {
-      rival.x -= Math.min(gap - 240, dt * (battle.warning ? 215 : 135));
+    if (!battle.warning) {
+      battle.warning = windup;
+      offerGuard(true);
+    }
+    if (gap > 240 && battle.warning > .45) {
+      rival.x -= Math.min(gap - 240, dt * 285);
       rival.stride = battle.time * 7;
     }
-    if (!battle.warning) return;
     battle.warning = Math.max(0, battle.warning - dt);
     if (!battle.warning) {
       rival.attack = .55;
-      battle.rest = 1.45;
+      battle.rest = .9;
     }
   }
 
@@ -259,9 +290,12 @@ export function createBattle(types, towerAt, look) {
     }
     if (warning) drawText('⚠️', rival.x + 58, -264, 62 + 7 * Math.sin(time * 10));
     if (blast) {
+      ctx.save();
       ctx.translate(player.x, 0);
       drawBlast(ctx, { age: blast.age, distance: rival.x - player.x }, mouth);
+      ctx.restore();
     }
+    if (battle.guarding) drawText('🛡️', player.x + 91, -119, 84);
   }
 
   return battle;
