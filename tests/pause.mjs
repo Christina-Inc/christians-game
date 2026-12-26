@@ -21,6 +21,8 @@ const centre = async (page, selector) => {
 
 /** iPad: a mid-fight pause with a finger still on a walk arrow. Leaves a fresh, running fight. */
 export async function checkPause(page, shot) {
+  // waitForFunction does not await async predicates, so waits read a sync accessor.
+  await page.evaluate(async () => { window.__music = (await import('/engine/engine.js')).musicState; });
   const fight = () => page.evaluate(() => window.__game.game.battle);
   const session = await page.context().newCDPSession(page);
   const touch = (type, ...touchPoints) => session.send('Input.dispatchTouchEvent', { type, touchPoints });
@@ -36,7 +38,7 @@ export async function checkPause(page, shot) {
   if (!(await fight()).result) await page.tap('#reset');
   await page.tap((await fight()).result ? '#again' : '#reset');
   await page.waitForFunction(() => !window.__game.game.battle.result && window.__game.game.battle.player.hp === 10);
-  await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().playing);
+  await page.waitForFunction(() => window.__music().playing);
   const mutedBefore = (await musicOf(page)).muted;
 
   // Mid-fight: throw a tower and, while it flies, breathe and hold the walk arrow.
@@ -88,7 +90,7 @@ export async function checkPause(page, shot) {
   assert.equal((await fight()).paused, false);
   assert.ok(await page.isHidden('#paused'));
   await page.waitForFunction(t => window.__game.game.battle.time > t, JSON.parse(frozen).time);
-  await page.waitForFunction(async () => (await import('/engine/engine.js')).musicState().playing);
+  await page.waitForFunction(() => window.__music().playing);
   const after = await musicOf(page);
   assert.ok(after.time >= song.time - .05 && after.time < song.time + 2, `music carries on from ${song.time} (now ${after.time})`);
   assert.equal(after.starts - startsBefore, 1, 'one track, resumed once');
