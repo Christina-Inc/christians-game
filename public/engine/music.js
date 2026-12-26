@@ -42,6 +42,7 @@ function route() {
   if (gain || !audio) return;
   gain = audio.createGain();
   duck = audio.createGain();
+  element.volume = 1; // from here the gains set the level (an early mute may have zeroed it)
   audio.createMediaElementSource(element).connect(duck).connect(gain).connect(audio.destination);
   applyVolume();
 }
@@ -140,6 +141,7 @@ export function musicState() {
     muted,
     volume: Math.round((gain ? gain.gain.value : element.volume) * 100) / 100,
     duck: duck ? Math.round(duck.gain.value * 100) / 100 : 1,
+    elementVolume: element.volume,
     time: element.currentTime,
     starts,
   };

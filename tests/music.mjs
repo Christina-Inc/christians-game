@@ -47,8 +47,28 @@ async function freshBattle(page, deviceName) {
   return { ...state, loaded };
 }
 
+/** Muting before the music has ever played, then unmuting in Battle, is audible. */
+async function muteBeforeMusic(page, deviceName) {
+  const context = await page.context().browser().newContext({ ...devices[deviceName] });
+  const tab = await context.newPage();
+  await tab.goto(page.url());
+  await tab.waitForSelector('#forms canvas');
+  await tab.evaluate(installAccessor);
+  await tab.tap('#explore');
+  await tab.tap('#mute');
+  await tab.tap('#battle');
+  await tab.waitForFunction(() => window.__music().playing);
+  await tab.tap('#mute');
+  const s = await musicOf(tab);
+  assert.equal(s.muted, false);
+  assert.equal(s.volume, 0.2);
+  assert.equal(s.elementVolume, 1, 'the element itself is not left silent');
+  await context.close();
+}
+
 export async function checkMusic(page, deviceName) {
   await page.evaluate(installAccessor);
+  await muteBeforeMusic(page, deviceName);
   const music = () => musicOf(page);
   const tap = async selector => { await page.tap(selector); await page.waitForTimeout(150); };
   const fresh = await freshBattle(page, deviceName);
