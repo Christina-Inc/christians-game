@@ -10,8 +10,8 @@
 // return to the app asks the server (HEAD, ETag) whether anything changed and
 // downloads only what did into a new copy. The new copy takes over once every
 // file is in, so a half-finished download never breaks offline play and is
-// resumed next time. Pages already open stay on the previous copy, which is
-// kept until the next check.
+// resumed next time. Pages already open stay on the copy they started on;
+// sw.js deletes old copies once no open page uses them.
 //
 // A new deployment reloads the page only while `idle()` is true (nothing to
 // lose, e.g. a menu) and nobody has touched the screen since the game was
@@ -101,7 +101,6 @@ async function refresh() {
   const savedIds = current && await Promise.all(urls.map(async (url) => (await current.cache.match(url))?.headers.get("x-offline-id")));
   const sameFiles = current && (await current.cache.keys()).length === urls.length + 1;
   const unchanged = sameFiles && heads.every((head, i) => head.id === savedIds[i]);
-  for (const copy of all) if (copy !== current && (unchanged || copy.complete)) await caches.delete(copy.name);
   if (unchanged) return false;
 
   // Carry on with a download that stopped part way, or start a new copy.
@@ -121,8 +120,6 @@ async function refresh() {
     } else await download(head.url, staging, progress);
   }
   await staging.put(COMPLETE, new Response(JSON.stringify({ files, saved: new Date().toISOString() })));
-  // Keep the copy open pages started on until the next check; sw.js keeps them on it.
-  for (const old of await caches.keys()) if (old.startsWith("game-") && old !== name && old !== current?.name) await caches.delete(old);
   return Boolean(current);
 }
 
@@ -133,6 +130,7 @@ async function save() {
       const run = () => refresh();
       const updated = await (navigator.locks ? navigator.locks.request("offline-save", run) : run());
       checked = performance.now();
+      (await navigator.serviceWorker.ready).active?.postMessage("tidy"); // old copies nobody uses
       show("ready", 100);
       navigator.storage?.persist?.();
       // Only pages that came from an older saved copy need the new one.

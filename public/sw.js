@@ -1,13 +1,16 @@
 // Service worker: plays the game with no internet once engine/offline.js has
 // saved a complete copy of every file in offline.json.
 //
-// It only reads. engine/offline.js (in the page) downloads and swaps the
-// copies. Each copy is a cache named "game-<time>", complete once it holds the
-// COMPLETE marker. A page gets its files from the newest complete copy when it
-// opens and stays on that copy (engine/offline.js keeps the previous one until
-// the next check), so a running page never mixes files, or byte ranges of the
-// song, from two deployments. Before the first complete copy everything goes
-// to the network as usual.
+// engine/offline.js (in the page) downloads new copies; this worker serves
+// them and deletes old ones. Each copy is a cache named "game-<time>",
+// complete once it holds the COMPLETE marker. A page gets its files from the
+// newest complete copy when it opens and stays on that copy until it closes or
+// reloads, so a running fight never mixes files, or byte ranges of the song,
+// from two deployments. Which copy each page uses is saved in the "offline-pins"
+// cache, so it survives the browser stopping and restarting this worker.
+// A copy is deleted only once it is neither the newest nor used by an open
+// page (checked on every page open and after every update check). Before the
+// first complete copy everything goes to the network as usual.
 
 const COMPLETE = "offline-complete";
 
@@ -21,19 +24,60 @@ async function newest() {
   return null;
 }
 
-// Page (client id) -> the copy it started on. Lost if the browser stops this
-// worker; pages then move to the newest copy.
+// Page (client id) -> the copy it started on, kept in a cache so it outlives
+// this worker, with a memory copy for speed.
+const PINS = "offline-pins";
 const pins = new Map();
+const pinKey = (id) => `pins/${encodeURIComponent(id)}`;
+
+async function pinOf(id) {
+  if (!pins.has(id)) {
+    const saved = await (await caches.open(PINS)).match(pinKey(id));
+    pins.set(id, saved ? (await saved.json()).name : null);
+  }
+  return pins.get(id);
+}
+
+async function pin(id, name) {
+  pins.set(id, name);
+  await (await caches.open(PINS)).put(pinKey(id), Response.json({ name, at: Date.now() }));
+}
 
 /** The copy this request's page uses, or null before the first complete copy. */
 async function snapshot(event) {
   // Opening (or reloading) a page always starts on the newest copy.
-  const pinned = event.request.mode !== "navigate" && pins.get(event.clientId);
+  const pinned = event.request.mode !== "navigate" && event.clientId && await pinOf(event.clientId);
   if (pinned && await caches.has(pinned)) return caches.open(pinned);
   const name = await newest();
-  if (name) pins.set(event.resultingClientId || event.clientId, name);
+  const id = event.resultingClientId || event.clientId;
+  if (name && id) await pin(id, name);
   return name && caches.open(name);
 }
+
+// Deletes copies nobody needs: keeps the newest complete copy, a newer one
+// still downloading, and every copy an open page uses. Forgets closed pages
+// (a page that is still opening may not be listed yet, so pins younger than
+// 10 s are kept).
+async function tidy() {
+  const open = new Set((await self.clients.matchAll({ includeUncontrolled: true })).map((client) => client.id));
+  const store = await caches.open(PINS);
+  const used = new Set();
+  for (const request of await store.keys()) {
+    const id = decodeURIComponent(new URL(request.url).pathname.split("/pins/")[1]);
+    const { name, at } = await (await store.match(request)).json();
+    if (open.has(id) || Date.now() - at < 10_000) used.add(name);
+    else { pins.delete(id); await store.delete(request); }
+  }
+  const latest = await newest();
+  for (const name of (await caches.keys()).filter((name) => name.startsWith("game-"))) {
+    const downloading = name > (latest ?? "") && !(await (await caches.open(name)).match(COMPLETE));
+    if (name !== latest && !downloading && !used.has(name)) await caches.delete(name);
+  }
+}
+
+self.addEventListener("message", (event) => {
+  if (event.data === "tidy") event.waitUntil(tidy());
+});
 
 // iPad Safari asks for media in byte ranges and only plays 206 answers.
 async function slice(response, range) {
@@ -69,4 +113,5 @@ self.addEventListener("fetch", (event) => {
   const path = request.url.slice(self.registration.scope.length).split(/[?#]/)[0];
   if (request.mode === "navigate" && path !== "" && path !== "index.html") return;
   event.respondWith(answer(event));
+  if (request.mode === "navigate") event.waitUntil(tidy());
 });

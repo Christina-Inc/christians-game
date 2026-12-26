@@ -2,7 +2,8 @@
 // server gone opens it and plays Battle (music, sounds, pause), Free Play and
 // the monster maker. A new deployment arrives on the next online launch,
 // reloads only on the untouched monster maker, never in a fight, and downloads
-// only the files that changed.
+// only the files that changed. An open page keeps its saved copy through worker
+// restarts and other tabs' updates; unused copies are deleted afterwards.
 import assert from 'node:assert/strict';
 import { chromium, devices } from 'playwright';
 import { cp, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
@@ -44,6 +45,22 @@ async function deploy(site, version) {
   const html = (await readFile(file, 'utf8')).replace(/<meta name="deploy"[^>]*>\n?/, '');
   await writeFile(file, html.replace('<title>', `<meta name="deploy" content="${version}">\n  <title>`));
 }
+// Which deployment the worker serves this page (optionally as a byte range).
+const servedDeploy = (page, range) => page.evaluate(async range => {
+  const html = await (await fetch('/index.html', range ? { headers: { range } } : {})).text();
+  return /name="deploy" content="(\d+)"/.exec(html)?.[1] ?? null;
+}, range);
+// The deployment in each complete saved copy, oldest first ('1' has no marker).
+const savedDeploys = page => page.evaluate(async () => {
+  const names = (await caches.keys()).filter(name => name.startsWith('game-')).sort();
+  const copies = await Promise.all(names.map(async name => {
+    const cache = await caches.open(name);
+    if (!(await cache.match('/offline-complete'))) return null;
+    return /name="deploy" content="(\d+)"/.exec(await (await cache.match('/index.html')).text())?.[1] ?? '1';
+  }));
+  return copies.filter(Boolean);
+});
+const latestIs = async (page, version) => (await savedDeploys(page)).at(-1) === version;
 const deployed = page => page.locator('meta[name=deploy]').getAttribute('content', { timeout: 1000 }).catch(() => null);
 
 export async function checkOffline(shots) {
@@ -128,18 +145,56 @@ export async function checkOffline(shots) {
     assert.equal(await page.evaluate(() => performance.getEntriesByType('navigation')[0].type), 'reload', 'it opened from the saved copy, then reloaded');
     assert.equal(songDownloads.length, 0, 'unchanged song is not downloaded again');
 
-    // 4. A deployment arriving mid-fight waits: no reload, the fight goes on.
+    // 4. A deployment arriving mid-fight waits: no reload, the fight goes on,
+    //    and the open page keeps its copy, also after the browser restarts the
+    //    worker and while another tab saves a newer deployment.
+    const first = page;
+    await context.addInitScript(() => { const Audio = window.Audio; window.Audio = function () { return (window.__song = new Audio()); }; });
     await deploy(site, 3);
     page = await context.newPage();
     await page.goto(url);
     await page.tap('#play');
     await page.evaluate(() => { window.stillHere = true; });
-    await until(page, async () => (await import('/engine/engine.js')).offlineState().updated, 'the new deployment was saved', 100);
+    // Saved by this tab or the one still open from step 3, whichever checks first.
+    for (let i = 0; i < 100 && !(await latestIs(page, '3')); i++) await page.waitForTimeout(200);
+    assert.ok(await latestIs(page, '3'), 'the new deployment was saved');
     await page.waitForTimeout(1000);
     assert.equal(await page.evaluate(() => window.stillHere && window.__game.game.battle.active), true, 'fight not interrupted');
     assert.equal(await deployed(page), '2');
-    const stillFrom = await page.evaluate(() => fetch('/index.html').then(response => response.text()));
-    assert.match(stillFrom, /name="deploy" content="2"/, 'the open page keeps getting files from the copy it started on');
+    assert.equal(await servedDeploy(page), '2', 'the open page keeps getting files from the copy it started on');
+    assert.equal(await servedDeploy(page, 'bytes=0-'), '2', 'byte ranges too (how the song is played)');
+    const devtools = await context.newCDPSession(page);
+    await devtools.send('ServiceWorker.enable');
+    await devtools.send('ServiceWorker.stopAllWorkers');
+    assert.equal(await servedDeploy(page, 'bytes=0-'), '2', 'still the same copy after the worker restarts');
+    await deploy(site, 4);
+    const other = await context.newPage();
+    await other.goto(url);
+    // The other tab saves it and, sitting untouched on the monster maker, reloads into it.
+    for (let i = 0; i < 100 && await deployed(other) !== '4'; i++) await other.waitForTimeout(200);
+    assert.equal(await deployed(other), '4', 'the other tab moved to the next deployment');
+    await page.waitForTimeout(500);
+    assert.equal(await servedDeploy(page, 'bytes=0-'), '2', "another tab's update check doesn't take the copy away");
+    // Copies 1 and 3 have no open page any more; 2 (this fight) and 4 (the other tab) stay.
+    // Tidying runs on every page open and update check; pins younger than 10 s count as open.
+    await page.waitForTimeout(10500);
+    await other.evaluate(() => navigator.serviceWorker.controller.postMessage('tidy'));
+    for (let i = 0; i < 60 && (await savedDeploys(page)).join() !== '2,4'; i++) await page.waitForTimeout(250);
+    assert.deepEqual(await savedDeploys(page), ['2', '4'], 'the copy in use is kept, unused ones go');
+    assert.equal(await page.evaluate(() => window.__game.game.battle.active), true);
+    await page.evaluate(() => { window.__song.currentTime = 200; }); // a jump far ahead asks the worker for new byte ranges
+    await page.waitForTimeout(1500);
+    const song = await page.evaluate(() => ({ playing: !window.__song.paused, time: window.__song.currentTime, error: window.__song.error?.message ?? null }));
+    assert.ok(song.playing && song.time > 200 && !song.error, `the fight's song keeps playing from its copy: ${JSON.stringify(song)}`);
+
+    // Old copies are deleted once no open page uses them.
+    await page.close();
+    await first.close();
+    await other.waitForTimeout(10500); // a just-opened page's pin is trusted for 10 s
+    await other.reload();
+    for (let i = 0; i < 40 && (await savedDeploys(other)).join() !== '4'; i++) await other.waitForTimeout(250);
+    assert.deepEqual(await savedDeploys(other), ['4'], 'once the fight is closed only the newest copy is left');
+    assert.equal((await other.evaluate(() => caches.keys())).filter(name => name.startsWith('game-')).length, 1, 'no partial copies left either');
     await context.close();
     stop();
 
@@ -147,7 +202,7 @@ export async function checkOffline(shots) {
     context = await launch({ offline: true });
     page = context.pages()[0];
     await page.goto(url);
-    assert.equal(await deployed(page), '3', 'the update was saved for offline play');
+    assert.equal(await deployed(page), '4', 'the update was saved for offline play');
     assert.equal((await offline(page)).status, 'ready');
     await context.close();
     context = null;
