@@ -50,6 +50,13 @@ export async function checkMusic(page, deviceName) {
   // 2. The full tour.
   const { context, tab } = await fresh(page, deviceName);
   assert.equal(await tab.locator('input[type=file]').count(), 0, 'no file picker');
+  // Leaving the tab and coming back before any tap must not start music.
+  for (const hidden of [true, false]) {
+    await tab.evaluate(hidden => {
+      Object.defineProperty(document, 'hidden', { value: hidden, configurable: true });
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, hidden);
+  }
   await tab.waitForTimeout(1000);
   assert.equal(tab.songRequests, 0, 'no music downloads before the first tap');
   assert.equal((await state(tab)).playing, false);
@@ -153,6 +160,15 @@ export async function checkMusic(page, deviceName) {
   await tab.waitForSelector('#forms canvas');
   assert.equal(await tab.textContent('#creator-mute'), '🔇');
   assert.equal((await state(tab)).muted, true);
+  // Starting while the saved mute is on, then unmuting, must be audible.
+  await tab.evaluate(async () => { window.__music = (await import('/engine/engine.js')).musicState; });
+  await tap(tab, '[data-color="classic"]');
+  await tab.waitForFunction(() => window.__music().playing);
+  await tap(tab, '#creator-mute');
+  s = await state(tab);
+  assert.equal(s.muted, false);
+  assert.equal(s.volume, 0.35);
+  assert.equal(s.elementVolume, 1, 'the element itself is not left silent');
   await context.close();
   console.log('  music: first touch, scenes, mute, loop, rematch and background ok');
 }

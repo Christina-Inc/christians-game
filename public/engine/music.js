@@ -49,6 +49,7 @@ function route() {
   fader = audio.createGain();
   duck = audio.createGain();
   master = audio.createGain();
+  element.volume = 1; // from here the gains set the level (a saved mute may have zeroed it)
   audio.createMediaElementSource(element).connect(fader).connect(duck).connect(master).connect(audio.destination);
   applyVolume();
 }
@@ -131,7 +132,7 @@ for (const type of ["pointerup", "touchend", "keydown"]) window.addEventListener
 
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) element.pause();
-  else sync();
+  else if (unlocked) sync(); // only resume music a tap has already started
 });
 
 /**
@@ -164,6 +165,7 @@ export function musicState() {
     muted,
     volume: Math.round((master ? master.gain.value : element.volume) * 100) / 100,
     duck: duck ? Math.round(duck.gain.value * 100) / 100 : 1,
+    elementVolume: element.volume,
     time: element.currentTime,
     duration: element.duration || 0,
     starts,

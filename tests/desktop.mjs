@@ -25,6 +25,25 @@ export async function checkDesktop(browser, port, shots) {
   await key.press('ArrowDown');
   await key.press('Space');
   assert.equal(await page.locator('#tray [aria-pressed=true]').count(), 3);
+  // Creator 🔊: M and Enter toggle it, its hint shows, and the key help sits
+  // beside it (not under it) on common laptop sizes.
+  const creatorMuted = () => page.getAttribute('#creator-mute', 'aria-pressed');
+  assert.equal(await hint('#creator-mute'), '"M"');
+  const first = await creatorMuted();
+  await key.press('KeyM');
+  assert.notEqual(await creatorMuted(), first, 'M mutes on the monster maker');
+  await page.focus('#creator-mute');
+  await key.press('Enter');
+  assert.equal(await creatorMuted(), first, 'Enter on the focused 🔊 toggles it back');
+  await page.evaluate(async () => { window.__music = (await import('/engine/engine.js')).musicState; });
+  await page.waitForFunction(() => window.__music().playing && window.__music().track.endsWith('opening.wav'));
+  for (const size of [{ width: 1366, height: 768 }, { width: 1280, height: 800 }]) {
+    await page.setViewportSize(size);
+    const [help, mute] = await Promise.all(['#keyhelp', '#creator-mute'].map(s => page.locator(s).boundingBox()));
+    const apart = help.x + help.width <= mute.x || mute.x + mute.width <= help.x ||
+      help.y + help.height <= mute.y || mute.y + mute.height <= help.y;
+    assert.ok(apart, `key help and 🔊 overlap at ${size.width}×${size.height}`);
+  }
   await page.screenshot({ path: `${shots}desktop-creator.png` });
 
   // Battle by keyboard: hold walk while punching, grab, throw, breath.
