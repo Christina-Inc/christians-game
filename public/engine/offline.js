@@ -9,7 +9,8 @@
 // into the Cache API and ../sw.js serves that copy. Each launch, visit and
 // return to the app asks the server (HEAD, ETag) whether anything changed and
 // downloads only what did into a new copy. The new copy takes over once every
-// file is in, so a half-finished download never breaks offline play and is
+// file is in and still matches the server (a deployment mid-download starts
+// another pass), so a half-finished download never breaks offline play and is
 // resumed next time. Pages already open stay on the copy they started on;
 // sw.js deletes old copies once no open page uses them.
 //
@@ -87,10 +88,23 @@ async function download(url, cache, progress) {
   await stored;
 }
 
-// One pass: compare every file with the server, download what changed into a
-// new copy, and swap it in once complete. Resolves true if a newer copy took over.
+const CHANGED = Symbol("the deployment changed while saving");
+
+// Compares every file with the server, downloads what changed into a new copy,
+// and swaps it in once complete. Resolves true if a newer copy took over.
 async function refresh() {
-  const { files } = await (await ask(new URL("offline.json", root))).json();
+  for (let pass = 1; ; pass++) {
+    const result = await savePass();
+    if (result !== CHANGED) return result;
+    if (pass === 3) throw new Error(CHANGED.description); // try again at the next check
+  }
+}
+
+// One pass. Returns CHANGED if a deployment landed part way; the files already
+// in the new copy are kept for the next pass.
+async function savePass() {
+  const list = new URL("offline.json", root);
+  const { files } = await (await ask(list)).json();
   const urls = files.map((file) => new URL(file, root).href);
   const all = await copies();
   const current = all.findLast((copy) => copy.complete);
@@ -119,6 +133,13 @@ async function refresh() {
       progress(head.size);
     } else await download(head.url, staging, progress);
   }
+  // Only mark it complete if it is exactly what the server has now: a
+  // deployment during the pass would otherwise leave a mix of old and new files.
+  for (const request of await staging.keys()) if (!urls.includes(request.url)) await staging.delete(request);
+  const { files: listed } = await (await ask(list)).json();
+  const stored = await Promise.all(urls.map(async (url) => (await staging.match(url))?.headers.get("x-offline-id")));
+  const live = await Promise.all(urls.map(async (url) => identity((await ask(url, "HEAD")).headers)));
+  if (listed.join() !== files.join() || live.some((id, i) => id !== stored[i])) return CHANGED;
   await staging.put(COMPLETE, new Response(JSON.stringify({ files, saved: new Date().toISOString() })));
   return Boolean(current);
 }

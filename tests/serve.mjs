@@ -20,9 +20,13 @@ const types = {
   ".wav": "audio/wav",
 };
 
-/** Serves `root` (default ../public/, must end in a slash) on `port`. */
-export function serve(port = 4173, root = publicDir) {
+/**
+ * Serves `root` (default ../public/, must end in a slash) on `port`. Tests can
+ * pass `before(req)`, awaited before each request is answered.
+ */
+export function serve(port = 4173, root = publicDir, before = null) {
   const server = createServer(async (req, res) => {
+    await before?.(req);
     let path = normalize(decodeURIComponent(new URL(req.url, "http://x").pathname));
     if (path.endsWith("/")) path += "index.html";
     const file = join(root, path);

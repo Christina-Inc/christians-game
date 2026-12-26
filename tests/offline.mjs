@@ -44,6 +44,8 @@ async function deploy(site, version) {
   const file = site + 'index.html';
   const html = (await readFile(file, 'utf8')).replace(/<meta name="deploy"[^>]*>\n?/, '');
   await writeFile(file, html.replace('<title>', `<meta name="deploy" content="${version}">\n  <title>`));
+  const script = site + 'game/studio.js'; // a second changed file, saved after index.html
+  await writeFile(script, (await readFile(script, 'utf8')).replace(/\n\/\/ deploy \d+\n$/, '\n') + `// deploy ${version}\n`);
 }
 // Which deployment the worker serves this page (optionally as a byte range).
 const servedDeploy = (page, range) => page.evaluate(async range => {
@@ -195,6 +197,41 @@ export async function checkOffline(shots) {
     for (let i = 0; i < 40 && (await savedDeploys(other)).join() !== '4'; i++) await other.waitForTimeout(250);
     assert.deepEqual(await savedDeploys(other), ['4'], 'once the fight is closed only the newest copy is left');
     assert.equal((await other.evaluate(() => caches.keys())).filter(name => name.startsWith('game-')).length, 1, 'no partial copies left either');
+
+    // A deployment landing while a copy is being saved: index.html is saved
+    // from deployment 5, then 6 lands just before studio.js is fetched. The
+    // copy may only be marked complete once every file matches the server.
+    await deploy(site, 5);
+    stop();
+    let studioDownloads = 0;
+    server = await serve(port, site, async req => {
+      if (req.method === 'GET' && req.url.startsWith('/game/studio.js') && ++studioDownloads === 1) await deploy(site, 6);
+    });
+    const saver = await context.newPage();
+    await saver.goto(url);
+    const newestDeploy = () => saver.evaluate(async () => {
+      for (const name of (await caches.keys()).filter(name => name.startsWith('game-')).sort().reverse()) {
+        const cache = await caches.open(name);
+        if (await cache.match('/offline-complete')) return /name="deploy" content="(\d+)"/.exec(await (await cache.match('/index.html')).text())?.[1];
+      }
+    }).catch(() => null);
+    for (let i = 0; i < 150 && !['5', '6'].includes(await newestDeploy()); i++) await saver.waitForTimeout(200);
+    assert.ok(studioDownloads >= 1, 'the mid-way deployment happened while saving');
+    const mixed = await saver.evaluate(async () => {
+      for (const name of (await caches.keys()).filter(name => name.startsWith('game-')).sort().reverse()) {
+        const cache = await caches.open(name);
+        if (!(await cache.match('/offline-complete'))) continue;
+        const stale = [];
+        for (const request of await cache.keys()) {
+          if (request.url.endsWith('/offline-complete')) continue;
+          const live = (await fetch(request.url, { method: 'HEAD', cache: 'no-store' })).headers.get('etag');
+          if ((await cache.match(request)).headers.get('x-offline-id') !== live) stale.push(new URL(request.url).pathname);
+        }
+        return stale;
+      }
+    });
+    assert.deepEqual(mixed, [], 'the first copy saved after the deployment is not a mix of 5 and 6');
+    assert.equal(await newestDeploy(), '6');
     await context.close();
     stop();
 
@@ -202,7 +239,7 @@ export async function checkOffline(shots) {
     context = await launch({ offline: true });
     page = context.pages()[0];
     await page.goto(url);
-    assert.equal(await deployed(page), '4', 'the update was saved for offline play');
+    assert.equal(await deployed(page), '6', 'the update was saved for offline play');
     assert.equal((await offline(page)).status, 'ready');
     await context.close();
     context = null;
