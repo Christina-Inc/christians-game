@@ -43,7 +43,7 @@ runGame({
 - `drawText(text, x, y, size, {color, outline})`: big outlined text. `background(top, bottom)`: gradient fill.
 - `sfx.ding / boop / boing / uhOh / tada / wahWah()`, `tone(freq, start, dur, opts)`, `tune([[freq, beats], ...])`: sounds with no files.
 - `loadSounds("crash.wav", ...)` then `play("crash.wav", {volume, rate, gap})`: short recorded clips from `public/sounds/`. Repeats closer than `gap` seconds are skipped, a replay fades out the previous copy and at most 4 clips sound at once, so fast tapping never piles up noise. Every clip needs a row in `public/sounds/CREDITS.md` (source, author, CC0/public-domain license). All effects share one `effectsVolume(0–1)` knob; music should get its own.
-- `setTrack(url)`, `playMusic()`, `stopMusic()`, `setMuted(bool)`, `musicState()`: one looping music track. `playMusic()` is safe to call again; it never stacks a second copy. Music plays at 0.2 and dips to 40% under every recorded effect so effects stay on top. Battle music is `public/music/battle.wav` (used with permission); keep one copy, no extra formats.
+- `setTrack(url)`, `playMusic()`, `stopMusic()`, `pauseMusic()` (keeps its place), `setMuted(bool)`, `musicState()`: one looping music track. `playMusic()` is safe to call again; it never stacks a second copy. Music plays at 0.2 and dips to 40% under every recorded effect so effects stay on top. Battle music is `public/music/battle.wav` (used with permission); keep one copy, no extra formats.
 - `burst(x, y, {what, count})`, `shake(seconds)`: juice. `showButton(label, onTap, {emoji, color})`: one big full-screen button, for example "try again".
 - `window.__game` exposes `{ running, game }` for tests. Put any game state you want tests to read on the game object.
 
