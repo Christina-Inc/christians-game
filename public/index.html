@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="game/battle.css">
   <link rel="stylesheet" href="game/music.css">
   <link rel="stylesheet" href="game/keyboard.css">
+  <link rel="stylesheet" href="game/pause.css">
 </head>
 <body>
   <canvas id="game" aria-label="Christian's game"></canvas>
@@ -38,6 +39,7 @@
         <button id="free" data-key="P" aria-pressed="true">🏙️ Free Play</button>
         <button id="battle" data-key="B" aria-pressed="false">⚔️ Battle</button>
       </div>
+      <button id="pause" data-key="H" aria-label="Pause" aria-pressed="false" hidden>⏸</button>
       <button id="mute" class="mute" data-key="M" aria-label="Mute music" aria-pressed="false">🔊</button>
       <button id="reset" data-key="R" aria-label="Rebuild city">↻</button>
     </div>
@@ -53,6 +55,9 @@
       <button id="grab" data-key="E" aria-label="Lift or throw">✋</button>
       <button id="smash" data-key="Space" aria-label="Smash">👊</button>
     </div>
+  </div>
+  <div id="paused" class="overlay" role="dialog" aria-label="Paused" hidden>
+    <button id="resume" class="big-button" type="button" data-key="H · Enter" aria-label="Keep playing">▶</button>
   </div>
   <script type="module" src="game/game.js"></script>
 </body>

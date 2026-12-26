@@ -1,7 +1,7 @@
 // Music: one looping background track at a time, streamed from a file URL.
 //
-//   followMusic(pick)  pick() returns the track URL for "right now" (or null for
-//                      silence). The music follows it: same track keeps playing
+//   followMusic(pick)  pick() returns the track URL for "right now" (or null to
+//                      pause where it is). The music follows it: same track keeps playing
 //                      untouched, a new track fades the old one out first.
 //   setMuted(bool)     silence music without stopping it; remembered on this device
 //   musicState()       what is playing, for buttons and tests
@@ -100,9 +100,10 @@ function fadeOut() {
   setTimeout(() => {
     fading = false;
     const want = pick() || null;
-    if (want === track) {
-      // The scene came back during the fade: carry on where it was.
+    if (want === track || !want) {
+      // The scene came back during the fade (or paused): keep this track's place.
       if (fader && audio) fader.gain.setTargetAtTime(1, audio.currentTime, FADE / 4);
+      if (!want) return element.pause();
     } else load(want);
     play();
   }, FADE * 1000);
@@ -111,6 +112,7 @@ function fadeOut() {
 function sync() {
   if (fading) return;
   const want = pick() || null;
+  if (!want) return element.pause(); // pause in place; the same track resumes from here
   if (want !== track) {
     if (track && !element.paused && unlocked) return fadeOut();
     load(want);

@@ -9,6 +9,7 @@ import { walking } from './walk.js';
 import { lift, updateThrow, drawThrow, planted, brace, reach, advancePieces } from './throw.js';
 import { setupMusic } from './soundtrack.js';
 import { keyboard } from './keyboard.js';
+import { createPause } from './pause.js';
 
 const types = ['lava', 'ice', 'dragon', 'space', 'robot', 'classic'];
 const controls = document.querySelector('#controls');
@@ -19,6 +20,8 @@ const battle = createBattle(types, towerAt, world);
 const studio = createStudio(world);
 const walk = walking(controls, world);
 const keys = keyboard();
+// Pausing lets go of held walk fingers and keys, so nobody keeps walking after the break.
+const pause = createPause(battle, () => { keys.clear(); battle.release(); battle.step = 0; });
 
 function rebuild() {
   walk.clear();
@@ -113,10 +116,11 @@ function grabTower(closest) {
 
 function press(event) {
   const button = event.target.closest('button');
-  if (!button) return;
+  if (!button || battle.paused) return;
   const breathes = button === spiral && !(battle.active ? battle.blast || battle.result : world.blast);
   if (!breathes) sfx.boop();
   if (button.classList.contains('mute')) return; // soundtrack.js handles it
+  if (button.id === 'pause') return pause.pause();
   if (button.id === 'battle' || button.id === 'free') {
     walk.clear();
     if (button.id === 'battle' && !battle.active) battle.start(world.type);
@@ -163,7 +167,8 @@ function holdKeys() {
 }
 
 function update(seconds) {
-  if (controls.hidden) return;
+  pause.sync();
+  if (controls.hidden || battle.paused) return; // paused: the whole fight stands still
   holdKeys();
   if (battle.active) return battle.update(seconds);
   world.time += seconds;
@@ -224,7 +229,7 @@ function draw() {
   drawThrow(world);
 }
 
-setupMusic(() => !document.querySelector('#creator').hidden ? 'opening' : battle.active ? 'battle' : 'free');
+setupMusic(() => !document.querySelector('#creator').hidden ? 'opening' : battle.paused ? null : battle.active ? 'battle' : 'free');
 
 const launch = document.querySelector('#launch');
 launch.addEventListener('pointerup', event => {

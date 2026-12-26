@@ -1,6 +1,7 @@
 import { checkMusic } from './music.mjs';
 import assert from 'node:assert/strict';
 import { checkWalking } from './walking.mjs';
+import { checkPause } from './pause.mjs';
 
 export async function beforePlay(page) {
   const { width, height } = page.viewportSize();
@@ -96,8 +97,17 @@ export async function check(page, failures, deviceName) {
   assert.equal((await fight()).player.hp, 10);
   assert.equal((await fight()).rival.hp, 10);
   assert.ok(await page.isVisible('#spiral'));
+  // A swing from far away whooshes past: start the monsters far apart so CI speed can't matter.
+  await page.waitForFunction(() => !window.__game.game.battle.player.attack);
+  const swung = await page.evaluate(() => {
+    const battle = window.__game.game.battle;
+    Object.assign(battle, { warning: 0, rest: .5 });
+    Object.assign(battle.player, { x: 190, velocity: 0 });
+    Object.assign(battle.rival, { x: 710, velocity: 0, attack: 0 });
+    return performance.now();
+  });
   await page.tap('#smash');
-  await heard('miss');
+  await page.waitForFunction(since => window.__game.game.noise.log.some(entry => entry.name === 'miss' && entry.played && entry.at > since), swung);
   assert.equal((await fight()).rival.hp, 10);
   if (width > height) {
     const opponent = (await fight()).rival.type;
@@ -132,8 +142,10 @@ export async function check(page, failures, deviceName) {
     assert.equal((await fight()).result, 'win', action);
     assert.ok((await fight()).player.hp < 10, `${action} should not prevent retaliation`);
   }
+  await checkPause(page, shot);
   await page.tap('#free');
   assert.equal((await fight()).active, false);
+  assert.ok(await page.isHidden('#pause'), 'no pause in Free Play');
   assert.equal((await state()).type, 'space');
   await checkWalking(page, state);
   // Free Play, tower out of reach: two quick taps walk over, lift on contact, then throw.
@@ -165,7 +177,7 @@ export async function check(page, failures, deviceName) {
   // The sound log keeps only the newest 60 entries, so compare times rather than its length.
   const before = await page.evaluate(() => performance.now());
   await page.tap('#smash');
-  await heard('crash');
+  await page.waitForFunction(since => window.__game.game.noise.log.some(entry => entry.name === 'crash' && entry.played && entry.at > since), before);
   assert.equal((await sounds()).at(-1).name, 'crash');
   assert.ok((await sounds()).at(-1).at > before);
   assert.ok((await state()).towers.some(tower => tower.gone));
