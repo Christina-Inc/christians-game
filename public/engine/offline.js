@@ -10,7 +10,8 @@
 // return to the app asks the server (HEAD, ETag) whether anything changed and
 // downloads only what did into a new copy. The new copy takes over once every
 // file is in, so a half-finished download never breaks offline play and is
-// resumed next time.
+// resumed next time. Pages already open stay on the previous copy, which is
+// kept until the next check.
 //
 // A new deployment reloads the page only while `idle()` is true (nothing to
 // lose, e.g. a menu) and nobody has touched the screen since the game was
@@ -120,7 +121,8 @@ async function refresh() {
     } else await download(head.url, staging, progress);
   }
   await staging.put(COMPLETE, new Response(JSON.stringify({ files, saved: new Date().toISOString() })));
-  for (const old of await caches.keys()) if (old.startsWith("game-") && old !== name) await caches.delete(old);
+  // Keep the copy open pages started on until the next check; sw.js keeps them on it.
+  for (const old of await caches.keys()) if (old.startsWith("game-") && old !== name && old !== current?.name) await caches.delete(old);
   return Boolean(current);
 }
 
@@ -157,9 +159,9 @@ export async function setupOffline(options = {}) {
   badge = options.badge ?? null;
   idle = options.idle ?? idle;
   if (!("serviceWorker" in navigator) || !window.caches || !isSecureContext) return show("off");
+  for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { touched = true; }, true);
   await navigator.serviceWorker.register(new URL("sw.js", root), { scope: root.pathname, updateViaCache: "none" });
   show((await copies()).some((copy) => copy.complete) ? "ready" : navigator.onLine ? "saving" : "incomplete", 0);
-  for (const type of ["pointerdown", "keydown"]) addEventListener(type, () => { touched = true; }, true);
   addEventListener("online", save);
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) return;

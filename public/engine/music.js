@@ -43,7 +43,7 @@ element.addEventListener("error", () => {
   const time = element.currentTime;
   element.src = `${url}${url.includes("?") ? "&" : "?"}retry=${Date.now()}`; // a fresh URL, so no half-broken buffer is reused
   element.currentTime = time;
-  tryPlay();
+  if (!document.hidden) tryPlay(); // hidden: carries on when the game comes back
 });
 
 function route() {

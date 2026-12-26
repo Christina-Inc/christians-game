@@ -138,6 +138,8 @@ export async function checkOffline(shots) {
     await page.waitForTimeout(1000);
     assert.equal(await page.evaluate(() => window.stillHere && window.__game.game.battle.active), true, 'fight not interrupted');
     assert.equal(await deployed(page), '2');
+    const stillFrom = await page.evaluate(() => fetch('/index.html').then(response => response.text()));
+    assert.match(stillFrom, /name="deploy" content="2"/, 'the open page keeps getting files from the copy it started on');
     await context.close();
     stop();
 
