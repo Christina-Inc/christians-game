@@ -1,5 +1,6 @@
 // Computer play: keyboard only, then mouse only, in a desktop browser.
 import assert from 'node:assert/strict';
+import { checkGuard } from './guard.mjs';
 import { checkPauseKeys } from './pause.mjs';
 
 export async function checkDesktop(browser, port, shots) {
@@ -70,6 +71,8 @@ export async function checkDesktop(browser, port, shots) {
   await key.down('KeyD'); // walking survives the rematch reset
   await until(() => window.__game.game.battle.pointer === 'keys');
   await key.up('KeyD');
+  await checkGuard(page, () => key.press('KeyR'), () => key.press('KeyD'),
+    () => key.press('ArrowLeft'), () => page.screenshot({ path: `${shots}desktop-guard.png` }));
   await key.press('KeyR');
   await key.press('KeyR');
   assert.equal((await fight()).rival.hp, 10);
